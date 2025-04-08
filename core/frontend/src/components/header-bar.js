@@ -24,7 +24,7 @@ template.innerHTML = /*html*/ `
                 <nav class="dropdown">
                     <div class="profile-avatar-container">
                         <div class="profile-avatar">
-                            <img src="src/assets/images/charachters/bust-mask-13.svg" alt="avatar" class="profileAvatarImage">
+                            <img src="src/assets/images/default.jpg" alt="avatar" class="profileAvatarImage">
                         </div>
                         <span class="profile-name">Guest</span>
                     </div>
