@@ -141,6 +141,71 @@ services:
                     memory: 256M
         restart: always
 
+    prometheus:
+        image: prometheus:monitoring
+        container_name: prometheus
+        build:
+            context: ./monitoring/prometheus
+        volumes:
+            - prometheus-data:/prometheus
+        networks:
+            42network:
+                aliases:
+                    - prometheus
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.25'
+                    memory: 128M
+                reservations:
+                    cpus: '0.10'
+                    memory: 64M
+        restart: always
+
+    node-exporter:
+        image: node-exporter:monitoring
+        container_name: node-exporter
+        build:
+            context: ./monitoring/node-exporter
+        volumes:
+            - /:/host:ro
+        networks:
+            42network:
+                aliases:
+                    - node-exporter
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.10'
+                    memory: 64M
+                reservations:
+                    cpus: '0.05'
+                    memory: 32M
+        restart: always
+
+    grafana:
+        image: grafana:monitoring
+        container_name: grafana
+        build:
+            context: ./monitoring/grafana
+        volumes:
+            - grafana-data:/var/lib/grafana
+        networks:
+            42network:
+                aliases:
+                    - grafana
+        depends_on:
+            - prometheus
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.25'
+                    memory: 128M
+                reservations:
+                    cpus: '0.10'
+                    memory: 64M
+        restart: always
+
 
 volumes:
     database-data:
@@ -149,6 +214,10 @@ volumes:
         name: frontend-files
     shared-static_files:
         name: shared-static_files
+    prometheus-data:
+        name: prometheus-data
+    grafana-data:
+        name: grafana-data
 
 
 networks:
