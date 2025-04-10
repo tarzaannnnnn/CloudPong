@@ -10,5 +10,6 @@ requests
 djangorestframework-simplejwt
 channels==4.0.0
 channels-redis==4.1.0
+pyotp
 daphne
 redis

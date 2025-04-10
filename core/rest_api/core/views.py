@@ -36,6 +36,8 @@ from django.core.files.storage import default_storage
 from django.urls import reverse
 import threading
 from django.db.models import Q
+from urllib.parse import urlparse, parse_qs
+import pyotp
 
 logger = logging.getLogger(__name__)
 
@@ -350,48 +352,73 @@ class UserViewSet(viewsets.ModelViewSet):
         user = request.user
         logger.info(f"Starting 2FA enable process for user: {user.username}")
         if user.is_2fa_enabled:
-            logger.warning(f"2FA already enabled for user: {user.username}")
             return Response({'error': '2FA already enabled'}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
             device_name = f"{user.username}_authenticator_{int(time.time())}"
-            logger.debug(f"Creating TOTP device with name: {device_name}")
             device, created = TOTPDevice.objects.get_or_create(user=user, name=device_name)
-            logger.info(f"TOTP device {'created' if created else 'reused'} for {user.username}")
+            
+            parsed = urlparse(device.config_url)
+            secret = parse_qs(parsed.query)['secret'][0]
+            
+            current_code = pyotp.TOTP(secret).now()
 
-            logger.debug("Generating QR code")
             qr = qrcode.QRCode(version=1, box_size=10, border=4)
             qr.add_data(device.config_url)
             qr.make(fit=True)
             img = qr.make_image(fill_color="black", back_color="white")
-            logger.info(f"QR code generated for {user.username}")
-
-            logger.debug("Encoding QR code as base64")
+            
             buffer = BytesIO()
             img.save(buffer, format='PNG')
             qr_code = b64encode(buffer.getvalue()).decode('utf-8')
             qr_code_data_uri = f'data:image/png;base64,{qr_code}'
 
-            logger.debug("Starting email sending thread")
+            html_content = f"""
+            <html>
+                <body>
+                    <p>Dear {user.username},</p>
+                    <p>Two-Factor Authentication (2FA) has been initiated for your account. 
+                    Please complete setup using one of these methods:</p>
+                    
+                    <h3>Method 1: QR Code</h3>
+                    <img src="{qr_code_data_uri}" alt="2FA QR Code" style="margin: 10px 0;">
+                    
+                    <h3>Method 2: Manual Setup</h3>
+                    <p>Secret Key: <code style="background: #f0f0f0; padding: 4px 8px; border-radius: 4px">{secret}</code></p>
+                    <p>Current Verification Code: 
+                    <strong style="font-size: 18px; letter-spacing: 2px">{current_code}</strong></p>
+                    
+                    <p><em>Note: The verification code refreshes every 30 seconds. 
+                    Use apps like Google Authenticator or Authy.</em></p>
+                    
+                    <p>Best regards,<br/>
+                    Security Team</p>
+                </body>
+            </html>
+            """
+
             thread = threading.Thread(
                 target=send_email_in_thread,
                 args=(
-                    'Enable 2FA for Your Account',
-                    'Scan the QR code with your authenticator app.',
+                    'Secure Your Account: Two-Factor Authentication Setup',
+                    f'Your 2FA secret: {secret}\nCurrent code: {current_code}',
                     settings.DEFAULT_FROM_EMAIL,
                     [user.email],
-                    f'<img src="{qr_code_data_uri}" alt="2FA QR Code"/>',
+                    html_content,
                 ),
             )
             thread.start()
-            logger.info(f"2FA email sending initiated for {user.email}")
 
-            logger.debug("Returning QR code response")
-            return Response({'qr_code': qr_code_data_uri}, status=status.HTTP_200_OK)
+            return Response({
+                'qr_code': qr_code_data_uri,
+                'secret_key': secret,
+                'current_code': current_code
+            }, status=status.HTTP_200_OK)
+
         except Exception as e:
-            logger.error(f"2FA setup failed for {user.username}: {str(e)}", exc_info=True)
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
+            logger.error(f"2FA setup failed: {str(e)}")
+            return Response({'error': '2FA configuration error'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+   
     @action(detail=False, methods=['get'], url_path='2fa/qr', permission_classes=[AllowAny])
     def get_2fa_qr(self, request):
         temporary_token = request.headers.get('Authorization', '').replace('Bearer ', '')
