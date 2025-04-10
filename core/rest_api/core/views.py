@@ -487,7 +487,7 @@ class UserViewSet(viewsets.ModelViewSet):
 
 
 class PublicUserView(APIView):
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
 
     def get(self, request, id=None, username=None):
         try:
