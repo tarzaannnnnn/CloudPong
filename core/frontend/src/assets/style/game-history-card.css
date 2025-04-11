@@ -37,7 +37,7 @@
     align-items: center;
     padding: 25px 30px; /* Increased padding for more height */
     border-radius: 30px; /* Changed from 50px to 30px as requested */
-    color: var(--text-color);
+    color: #fff;
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
     transition: transform 0.3s ease;
     width: auto;

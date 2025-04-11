@@ -1,5 +1,5 @@
 from django.db import models
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, UserManager
 from django.core.validators import RegexValidator
 
 
@@ -26,6 +26,8 @@ class User(AbstractUser):
     draws = models.IntegerField(default=0)
     oauth_42_id = models.CharField(max_length=50, unique=True, null=True, blank=True)
     oauth_google_id = models.CharField(max_length=255, unique=True, null=True, blank=True)
+
+    objects = UserManager()
 
     @property
     def win_rate(self):

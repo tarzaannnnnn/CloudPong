@@ -6,7 +6,7 @@ from core.views import (
     LoginView, RegisterView, Verify2FAView, PublicUserView, LeaderboardView,
     DashboardView, IsAuthenticatedView, UserProfileView, ProfilePictureUploadView,
     CustomTokenRefreshView, OAuth42LoginView, OAuth42CallbackView, OAuthGoogleLoginView,
-    OAuthGoogleCallbackView, UserSearchView, MessageViewSet
+    OAuthGoogleCallbackView, UserSearchView, MessageViewSet, FriendshipStatusView
 )
 from django.conf import settings
 from django.conf.urls.static import static
@@ -39,6 +39,7 @@ urlpatterns = [
     path('api/users/search/', UserSearchView.as_view(), name='user-search'),
     path('api/leaderboard/', LeaderboardView.as_view(), name='leaderboard'),
     path('api/dashboard/', DashboardView.as_view(), name='dashboard'),
+    path('api/friends/status/<int:user_id>/', FriendshipStatusView.as_view(), name='friendship_status'),
     path('', include(routing.websocket_urlpatterns)),
 ]
 

@@ -73,12 +73,11 @@
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
     overflow: hidden;
     flex: 1;
-    background-color: var(--primary-blue);
+    background-color: var(--secondary-blue);
     backdrop-filter: blur(20px);
   }
   
   .request-header {
-    background-color: var(--primary-blue);
     padding: 15px 20px;
     text-align: center;
   }

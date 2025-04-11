@@ -1,214 +1,325 @@
-/****** SELECTGAMEMODE.css ******/
-:root{
-    --primary-blue: rgb(14, 12, 40);
-    --secondary-blue: rgb(40, 105, 161);
-    --secondary-blue-on: rgba(40, 104, 161, 0.57);
-    --secondary-blue-off: rgba(56, 128, 255, 0.278);
-    --primary-success: rgb(34, 189, 79);
-    --socondry-success:rgba(103, 201, 131, 0.963);
-    --primary-danger: rgb(220, 53, 69);
-    --primary-warning:rgb(220, 181, 53);
-    --socondry-warning: rgba(220, 181, 53, 0.372);
-    --primary-black: rgba(0, 0, 0, 0.8);
-    --socondry-black: rgb(138, 146, 160);
-    --dead-blue: rgb(35, 52, 84);
-    --font-color-primary: rgb(255, 255, 255);
-    --font-color-secondry: rgb(138, 146, 160);
-    --font-color-third: rgb(5, 0, 38);
-    --alive-blue:rgb(135, 205, 234);
-    --white: rgb(255, 255, 255);
-    --black: rgb(0, 0, 0);
-    --gray: rgb(138, 146, 160);
-    --secondry-gray : rgba(217, 217, 217, 0.264);
-    --primary-font: "Righteous", sans-serif;
-    --socondry-font: "ABeeZee", sans-serif;
-    --primapry-purpule: rgb(156, 71, 255);
-    --background-yallow: rgb(255, 255, 0);
-    /* --primary-green: rgb(1, 50, 12); */
+/**
+ * @file select-game.css
+ * @description Styles for the game selection component
+ */
+
+ :root {
+    /* Color variables */
+    --tournament-gradient-start: #581845;
+    --tournament-gradient-end: rgba(255, 87, 34, 0.7);
+    --tournament-hover-start: #581845;
+    --tournament-hover-end: rgba(255, 87, 34, 0.9);
+  
+    --play-online-gradient-start: #2E4549;
+    --play-online-gradient-end: rgba(33, 150, 243, 0.7);
+    --play-online-hover-start: #2E4549;
+    --play-online-hover-end: rgba(33, 150, 243, 0.9);
+  
+    --play-ai-gradient-start: #2E4938;
+    --play-ai-gradient-end: rgba(76, 175, 80, 0.7);
+    --play-ai-hover-start: #2E4938;
+    --play-ai-hover-end: rgba(76, 175, 80, 0.9);
+  
+    --text-color: #ffffff;
+    --background-color: #121212;
+  }
+  
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    user-select: none;
+  }
+  
+  .select-game {
+    height: 100vh;
+    width: 100vw;
+    position: relative;
+    background-color: var(--background-color);
+    color: var(--text-color);
+    animation: fadeIn 0.7s ease-in-out;
+    overflow: hidden;
+  }
+  
+  @keyframes fadeIn {
+    0% {
+      opacity: 0;
     }
-    *{
-        padding: 0;
-        margin: 0;
-        box-sizing: border-box;
+    100% {
+      opacity: 1;
     }
-    body{
-        background: linear-gradient(50deg , rgba(16, 147, 203), rgba(16, 147, 203, 0.5));
-        height: 100vh;
-        width: auto;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-evenly;
+  }
+  
+  .container {
+    width: 100%;
+    height: 100%;
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+  }
+  
+  .header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 2rem;
+    position: relative;
+  }
+  
+  .back-button {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+    padding: 0.5rem;
+    border-radius: 4px;
+    transition: all 0.3s ease;
+  }
+  
+  .back-button:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+  }
+  
+  .back-button ion-icon {
+    font-size: 1.5rem;
+  }
+  
+  .title {
+    font-size: 1.5rem;
+    text-align: center;
+    margin-top: 1rem;
+  }
+  
+  .game-options {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: 2rem;
+    flex: 1;
+    height: 100%;
+  }
+  
+  .game-option {
+    flex: 1;
+    height: 80%;
+    max-width: 400px;
+    border-radius: 1rem;
+    overflow: hidden;
+    position: relative;
+    cursor: pointer;
+    transition: all 0.4s ease-in-out;
+  }
+  
+  .game-option:hover {
+    transform: translateY(-10px);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+    z-index: 2;
+  }
+  
+  .game-option.active {
+    transform: scale(1.05);
+    z-index: 3;
+    box-shadow: 0 15px 30px rgba(0, 0, 0, 0.4);
+  }
+  
+  .option-content {
+    height: 100%;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  
+  .option-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: all 0.8s ease-in-out;
+    opacity: 0.7;
+  }
+  
+  .game-option:hover .option-image {
+    transform: scale(1.1);
+    opacity: 0.9;
+  }
+  
+  .option-controls {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent);
+    transition: all 0.3s ease;
+    color: white;
+  }
+  
+  .game-option:hover .option-controls {
+    padding-bottom: 3rem;
+  }
+  
+  .option-controls h3 {
+    font-size: 2rem;
+    font-weight: 600;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: white;
+  }
+  
+  .action-btn ion-icon {
+    font-size: 3rem;
+    opacity: 0.7;
+    transition: all 0.3s ease;
+    color: white;
+  }
+  
+  .game-option:hover .action-btn ion-icon {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+  
+  /* Specific styles for each option */
+  #tournament {
+    background-image: linear-gradient(to bottom, var(--tournament-gradient-start), var(--tournament-gradient-end)),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' viewBox='0 0 4 4'%3E%3Cpath fill='%23ffffff' fill-opacity='0.1' d='M1 3h1v1H1V3zm2-2h1v1H3V1z'%3E%3C/path%3E%3C/svg%3E");
+  }
+  
+  #tournament:hover {
+    background-image: linear-gradient(to bottom, var(--tournament-hover-start), var(--tournament-hover-end)),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' viewBox='0 0 4 4'%3E%3Cpath fill='%23ffffff' fill-opacity='0.1' d='M1 3h1v1H1V3zm2-2h1v1H3V1z'%3E%3C/path%3E%3C/svg%3E");
+  }
+  
+  #play-online {
+    background-image: linear-gradient(to bottom, var(--play-online-gradient-start), var(--play-online-gradient-end)),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' viewBox='0 0 4 4'%3E%3Cpath fill='%23ffffff' fill-opacity='0.1' d='M1 3h1v1H1V3zm2-2h1v1H3V1z'%3E%3C/path%3E%3C/svg%3E");
+  }
+  
+  #play-online:hover {
+    background-image: linear-gradient(to bottom, var(--play-online-hover-start), var(--play-online-hover-end)),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' viewBox='0 0 4 4'%3E%3Cpath fill='%23ffffff' fill-opacity='0.1' d='M1 3h1v1H1V3zm2-2h1v1H3V1z'%3E%3C/path%3E%3C/svg%3E");
+  }
+  
+  #play-ai {
+    background-image: linear-gradient(to bottom, var(--play-ai-gradient-start), var(--play-ai-gradient-end)),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' viewBox='0 0 4 4'%3E%3Cpath fill='%23ffffff' fill-opacity='0.1' d='M1 3h1v1H1V3zm2-2h1v1H3V1z'%3E%3C/path%3E%3C/svg%3E");
+  }
+  
+  #play-ai:hover {
+    background-image: linear-gradient(to bottom, var(--play-ai-hover-start), var(--play-ai-hover-end)),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' viewBox='0 0 4 4'%3E%3Cpath fill='%23ffffff' fill-opacity='0.1' d='M1 3h1v1H1V3zm2-2h1v1H3V1z'%3E%3C/path%3E%3C/svg%3E");
+  }
+  
+  /* Theme variations - can be activated by adding class to select-game */
+  .select-game.water-theme {
+    --tournament-gradient-start: #ff5722;
+    --tournament-gradient-end: rgba(255, 87, 34, 0.7);
+    --play-online-gradient-start: #2196f3;
+    --play-online-gradient-end: rgba(33, 150, 243, 0.7);
+    --play-ai-gradient-start: #4caf50;
+    --play-ai-gradient-end: rgba(76, 175, 80, 0.7);
+    background-color: #0d47a1;
+  }
+  
+  .select-game.fire-theme {
+    --tournament-gradient-start: #ff9800;
+    --tournament-gradient-end: rgba(255, 152, 0, 0.7);
+    --play-online-gradient-start: #f44336;
+    --play-online-gradient-end: rgba(244, 67, 54, 0.7);
+    --play-ai-gradient-start: #9c27b0;
+    --play-ai-gradient-end: rgba(156, 39, 176, 0.7);
+    background-color: #b71c1c;
+  }
+  
+  .select-game.earth-theme {
+    --tournament-gradient-start: #795548;
+    --tournament-gradient-end: rgba(121, 85, 72, 0.7);
+    --play-online-gradient-start: #ff9800;
+    --play-online-gradient-end: rgba(255, 152, 0, 0.7);
+    --play-ai-gradient-start: #8bc34a;
+    --play-ai-gradient-end: rgba(139, 195, 74, 0.7);
+    background-color: #33691e;
+  }
+  
+  /* Animation for click effect */
+  @keyframes pulse {
+    0% {
+      transform: scale(1);
     }
-    /* container 1 */
-    .container1{
-        background: linear-gradient(205deg, rgb(60, 96, 195) , rgb(60, 96, 195, 0));
-        border-radius: 50px;
-        width: 520px;
-        height: 550px;
-        display: flex;
-        flex-direction: column;
-        text-align: center;
-        cursor: pointer;
-        transition: background 0.5s ease-in-out;
+    50% {
+      transform: scale(1.05);
     }
-    .container1:hover{
-        background: rgba(60, 96, 195, 0.8);
+    100% {
+      transform: scale(1);
     }
-    .offline-image{
-        margin-top: -250px;
-        margin-left: 30px;
-    } 
-    p{
-        font-size: 60px;
-        margin-top: 0px;
-        margin-bottom: 0px;
-        letter-spacing: 6px;
+  }
+  
+  .game-option:active {
+    animation: pulse 0.3s ease-in-out;
+  }
+  
+  /* Responsive design */
+  @media (max-width: 1200px) {
+    .game-options {
+      flex-direction: column;
+      gap: 1.5rem;
     }
-    .offline-text{
-        margin-top: -10px;
-        margin-right: 100px;
-        font-family: "Redressed", cursive;
-        color: whitesmoke;
+  
+    .game-option {
+      width: 80%;
+      max-width: 500px;
+      height: 200px;
     }
-    .MODE-text{
-        margin-left: 100px;
-        font-family: "Bebas Neue", sans-serif;
-        color: whitesmoke;
+  
+    .option-content {
+      flex-direction: row;
     }
-    .ball{
-        position: absolute;
-        top: 300px;
-        left: 460px;
-        width: 30px;
-        opacity: 0%;
+  
+    .option-image {
+      width: 40%;
+      height: 100%;
     }
-    @keyframes bounce{
-        0% { transform: translateY(0px); }
-        30% { transform: translateY(-10px); }
-        50% { transform: translateY(0); }
-        70% { transform: translateY(-10px); }
-        100% { transform: translateY(0); }
-    } 
-    .container1:hover .offline-image{
-        animation: bounce 3s ease-in-out infinite; 
+  
+    .option-controls {
+      position: relative;
+      width: 60%;
+      height: 100%;
+      padding: 1rem;
+      background: none;
+      justify-content: center;
     }
-    
-    
-    @keyframes bounce_b{
-        0% { transform: translateX(0px); }
-        30% { transform: translateX(7px); }
-        50% { transform: translateX(0px); }
-        70% { transform: translateX(40px);}
-        100% { transform: translateX(0); }
+  
+    .game-option:hover .option-controls {
+      padding-bottom: 1rem;
     }
-    .container1:hover .ball{
-        top: 120px;
-        left: 200px;
-        opacity: 1;
-        animation: bounce_b 1s infinite;
+  }
+  
+  @media (max-width: 768px) {
+    .container {
+      padding: 1rem;
     }
-    
-    /* container 2 */
-    .container2{
-        display: flex;
-        width: 520px;
-        height: 550px;
-        margin-top: 300px;
-        border-radius: 50px;
-        background: linear-gradient(210deg, #FD3F3F, rgb(253, 63, 63, 0));
-        text-align: center;
-        display: block;
-        cursor: pointer;
-        transition: background 0.5s ease;
+  
+    .game-option {
+      width: 90%;
+      height: 150px;
     }
-    .container2:hover{
-        animation: bon 3s ease-in infinite;
-        background: rgb(253, 63, 63, 0.8);
+  
+    .option-controls h3 {
+      font-size: 1.5rem;
     }
-    @keyframes bon{
-        0% { transform: translateY(0px); }
-        30% { transform: translateY(3px); }
-        50% { transform: translateY(0px); }
-        70% { transform: translateY(3px); }
-        100% { transform: translateY(0px); }
+  
+    .action-btn ion-icon {
+      font-size: 2rem;
     }
-    .online-image{
-        margin-top: -100px;
-        transition: transform 0.5s ease-in; 
-    }
-    .container2:hover .online-image{
-        transform: scale(1.3);
-    }
-    .texts{
-        display: flex;
-        flex-direction: column;
-        position: relative;
-        padding: 30px;
-        padding-left: 100px;
-        padding-right: 100px;
-    }
-    .online-text{
-        display: flex;
-        justify-content: start;
-        font-family: "Redressed", cursive;
-        color: whitesmoke;
-    }
-    .MODE-online{
-        padding-left: 80px;
-        font-family: "Bebas Neue", sans-serif;
-        color: whitesmoke;
-    }
-    /* container 2 */
-    
-    .container3{
-        display: flex;
-        width: 520px;
-        height: 550px;
-        border-radius: 50px;
-        background: linear-gradient(210deg, rgb(219, 147, 8), rgb(227, 16, 125, 0));
-        text-align: center;
-        display: block;
-        cursor: pointer;
-        transition: background 0.5s ease;
-    }
-    .container3:hover{
-        background: rgb(219, 147, 8, 0.7);
-    }
-    .turnoi-image{
-        margin-left: 50px;
-        margin-top: -250px;
-    }
-    .texts_t{
-        padding-left: 70px;
-        padding-right: 100px;
-        display: flex;
-        flex-direction: column;
-        position: relative;
-    }
-    .text1_t{
-        display: flex;
-        justify-content: start;
-    }
-    .turnoi-text{
-        font-family: "Redressed", cursive;
-        color: white;
-    }
-    .text2_t{
-        display: flex;
-        justify-content: end;
-    }
-    .MODE-textturnoi{
-        font-family: "Bebas Neue", sans-serif;
-        color: whitesmoke;
-    }
-    .container3:hover .turnoi-image{
-        animation: move_turnoi 3s ease-in-out infinite;
-    }
-    @keyframes move_turnoi{
-        0% { transform: translateY(0px); }
-        30% { transform: translateY(-10px); }
-        50% { transform: translateY(5px); }
-        70% { transform: translateY(-10px); }
-        100% { transform: translateY(0px); }
-    }
+  }

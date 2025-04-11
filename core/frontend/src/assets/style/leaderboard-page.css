@@ -40,6 +40,7 @@
 }
 
 .leaderboard-page .container {
+    background-color: linear-gradient(45deg, var(--primary-blue), #2E4549);
     width: 1695px;
     height: 100%;
     margin: auto;
@@ -57,19 +58,18 @@
     /* width: 100%; */
     height: 100%;
     margin-inline: 1rem;
-    background-color: var(--primary-blue);
+
     border-radius: 2rem;
     overflow: hidden;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
 .leaderboard-title {
-    background-color: var(--primary-blue);
     color: var(--font-color-primary);
     padding: 15px 20px;
     font-family: var(--primary-font);
+    text-align: center;
     font-size: 24px;
-    border-bottom: 1px solid var(--dead-blue);
 }
 
 .stats-header {
@@ -78,7 +78,6 @@
     text-align: center;
     background-color: var(--black);
     padding: 15px 0;
-    border-bottom: 1px solid var(--dead-blue);
 }
 
 .stats-title {

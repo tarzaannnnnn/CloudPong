@@ -26,8 +26,6 @@
 
 * {
     box-sizing: border-box;
-    margin: 0;
-    padding: 0;
 }
 
 .profile-page {
@@ -39,7 +37,7 @@
 }
 
 .container {
-    width: 1695px;
+    width: 100%;
     height: 100%;
     margin: auto;
     position: absolute;
@@ -52,20 +50,18 @@
 }
 
 .container-content {
-    height: 100%;
-    margin-inline: 1rem;
-    background-color: var(--primary-blue);
+   /*  height: 100%; */
+    margin-inline: 2rem;
+    background: linear-gradient(45deg, var(--primary-blue), #2E4549);
     backdrop-filter: blur(15px);
     border-radius: 2rem;
-    overflow: hidden;
+    /* overflow: hidden; */
 }
 
 .profile-header {
-    background-color: var(--primary-blue);
     padding: 20px;
     border-radius: 8px 8px 0 0;
     margin-bottom: 2px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
 }
 
 .hidden {
@@ -128,7 +124,6 @@
 }
 
 .profilePictureChanger {
-    background-color: var(--secondary-blue-off);
     display: flex;
     align-items: center;
     gap: 30px;
@@ -152,50 +147,12 @@
     border: 3px solid var(--secondary-blue);
 }
 
-.changePicture {
-    position: absolute;
-    bottom: 0;
-    right: 0;
-    background-color: var(--secondary-blue);
-    border-radius: 50%;
-    width: 40px;
-    height: 40px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    cursor: pointer;
-    transition: background-color 0.3s ease;
-}
-
-.changePicture:hover {
-    background-color: var(--alive-blue);
-}
-
-.changePictureIcon {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    cursor: pointer;
-}
-
-.changePictureIcon ion-icon {
-    font-size: 24px; /* Adjusted from size="large" for consistency */
-    color: var(--white);
-    transition: color 0.3s ease;
-}
-
-.changePictureIcon:hover ion-icon {
-    color: var(--font-color-primary);
-}
-
-.file-input {
-    display: none;
-}
-
 .userBasicInfo {
     display: flex;
     flex-direction: column;
     gap: 10px;
+    width: 100%;
+    position: relative;
 }
 
 .userFullName {
@@ -212,20 +169,19 @@
     display: flex;
     gap: 20px;
     margin-top: 15px;
+    margin-bottom: 15px;
 }
 
 .stat-item {
     display: flex;
     flex-direction: column;
     align-items: center;
-    background-color: rgba(40, 105, 161, 0.2);
     padding: 10px 15px;
     border-radius: 8px;
 }
 
 .stat-label {
     font-size: 12px;
-    color: var(--font-color-secondry);
     margin-bottom: 5px;
 }
 
@@ -235,219 +191,253 @@
     color: var(--font-color-primary);
 }
 
-.profileGeneralInfo, .profileSecurity {
-    color: var(--font-color-primary);
+.friend-actions {
+    display: flex;
+    gap: 10px;
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.add-friend-btn {
+    position: relative;
+    padding: 10px 22px;
+    border-radius: 6px;
+    border: none;
+    color: #fff;
+    cursor: pointer;
     background-color: var(--secondary-blue-off);
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--socondry-font);
+    font-weight: bold;
+}
+
+.add-friend-btn:active {
+    transform: scale(0.96);
+}
+
+.add-friend-btn:before,
+.add-friend-btn:after {
+    position: absolute;
+    content: "";
+    width: 150%;
+    left: 50%;
+    height: 100%;
+    transform: translateX(-50%);
+    z-index: -1000;
+    background-repeat: no-repeat;
+}
+
+.add-friend-btn:hover:before {
+    top: -70%;
+    background-image: radial-gradient(circle, var(--primary-blue) 20%, transparent 20%),
+        radial-gradient(circle, transparent 20%, var(--primary-blue) 20%, transparent 30%),
+        radial-gradient(circle, var(--primary-blue) 20%, transparent 20%),
+        radial-gradient(circle, var(--primary-blue) 20%, transparent 20%),
+        radial-gradient(circle, transparent 10%, var(--primary-blue) 15%, transparent 20%),
+        radial-gradient(circle, var(--primary-blue) 20%, transparent 20%),
+        radial-gradient(circle, var(--primary-blue) 20%, transparent 20%),
+        radial-gradient(circle, var(--primary-blue) 20%, transparent 20%),
+        radial-gradient(circle, var(--primary-blue) 20%, transparent 20%);
+    background-size: 10% 10%, 20% 20%, 15% 15%, 20% 20%, 18% 18%, 10% 10%, 15% 15%,
+        10% 10%, 18% 18%;
+    background-position: 50% 120%;
+    animation: greentopBubbles 0.6s ease;
+}
+
+@keyframes greentopBubbles {
+    0% {
+        background-position: 5% 90%, 10% 90%, 10% 90%, 15% 90%, 25% 90%, 25% 90%,
+            40% 90%, 55% 90%, 70% 90%;
+    }
+
+    50% {
+        background-position: 0% 80%, 0% 20%, 10% 40%, 20% 0%, 30% 30%, 22% 50%,
+            50% 50%, 65% 20%, 90% 30%;
+    }
+
+    100% {
+        background-position: 0% 70%, 0% 10%, 10% 30%, 20% -10%, 30% 20%, 22% 40%,
+            50% 40%, 65% 10%, 90% 20%;
+        background-size: 0% 0%, 0% 0%, 0% 0%, 0% 0%, 0% 0%, 0% 0%;
+    }
+}
+
+.add-friend-btn:hover::after {
+    bottom: -70%;
+    background-image: radial-gradient(circle, var(--primary-blue) 20%, transparent 20%),
+        radial-gradient(circle, var(--primary-blue) 20%, transparent 20%),
+        radial-gradient(circle, transparent 10%, var(--primary-blue) 15%, transparent 20%),
+        radial-gradient(circle, var(--primary-blue) 20%, transparent 20%),
+        radial-gradient(circle, var(--primary-blue) 20%, transparent 20%),
+        radial-gradient(circle, var(--primary-blue) 20%, transparent 20%),
+        radial-gradient(circle, var(--primary-blue) 20%, transparent 20%);
+    background-size: 15% 15%, 20% 20%, 18% 18%, 20% 20%, 15% 15%, 20% 20%, 18% 18%;
+    background-position: 50% 0%;
+    animation: greenbottomBubbles 0.6s ease;
+}
+
+@keyframes greenbottomBubbles {
+    0% {
+        background-position: 10% -10%, 30% 10%, 55% -10%, 70% -10%, 85% -10%,
+            70% -10%, 70% 0%;
+    }
+
+    50% {
+        background-position: 0% 80%, 20% 80%, 45% 60%, 60% 100%, 75% 70%, 95% 60%,
+            105% 0%;
+    }
+
+    100% {
+        background-position: 0% 90%, 20% 90%, 45% 70%, 60% 110%, 75% 80%, 95% 70%,
+            110% 10%;
+        background-size: 0% 0%, 0% 0%, 0% 0%, 0% 0%, 0% 0%, 0% 0%;
+    }
+}
+
+.add-friend-btn ion-icon {
+    font-size: 18px;
+}
+
+.send-message-btn {
+    position: relative;
+    padding: 10px 22px;
+    border-radius: 6px;
+    border: none;
+    color: #fff;
+    cursor: pointer;
+    background-color: var(--primary-success);
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--socondry-font);
+    font-weight: bold;
+    overflow: hidden;
+}
+
+.send-message-btn:active {
+    transform: scale(0.96);
+}
+
+.send-message-btn:before,
+.send-message-btn:after {
+    position: absolute;
+    content: "";
+    width: 150%;
+    left: 50%;
+    height: 100%;
+    transform: translateX(-50%);
+    z-index: -1000;
+    background-repeat: no-repeat;
+}
+
+.send-message-btn:hover:before {
+    top: -70%;
+    background-image: radial-gradient(circle, var(--primary-success) 20%, transparent 20%),
+        radial-gradient(circle, transparent 20%, var(--primary-success) 20%, transparent 30%),
+        radial-gradient(circle, var(--primary-success) 20%, transparent 20%),
+        radial-gradient(circle, var(--primary-success) 20%, transparent 20%),
+        radial-gradient(circle, transparent 10%, var(--primary-success) 15%, transparent 20%),
+        radial-gradient(circle, var(--primary-success) 20%, transparent 20%),
+        radial-gradient(circle, var(--primary-success) 20%, transparent 20%),
+        radial-gradient(circle, var(--primary-success) 20%, transparent 20%),
+        radial-gradient(circle, var(--primary-success) 20%, transparent 20%);
+    background-size: 10% 10%, 20% 20%, 15% 15%, 20% 20%, 18% 18%, 10% 10%, 15% 15%,
+        10% 10%, 18% 18%;
+    background-position: 50% 120%;
+    animation: messagetopBubbles 0.6s ease;
+}
+
+@keyframes messagetopBubbles {
+    0% {
+        background-position: 5% 90%, 10% 90%, 10% 90%, 15% 90%, 25% 90%, 25% 90%,
+            40% 90%, 55% 90%, 70% 90%;
+    }
+
+    50% {
+        background-position: 0% 80%, 0% 20%, 10% 40%, 20% 0%, 30% 30%, 22% 50%,
+            50% 50%, 65% 20%, 90% 30%;
+    }
+
+    100% {
+        background-position: 0% 70%, 0% 10%, 10% 30%, 20% -10%, 30% 20%, 22% 40%,
+            50% 40%, 65% 10%, 90% 20%;
+        background-size: 0% 0%, 0% 0%, 0% 0%, 0% 0%, 0% 0%, 0% 0%;
+    }
+}
+
+.send-message-btn:hover::after {
+    bottom: -70%;
+    background-image: radial-gradient(circle, var(--primary-success) 20%, transparent 20%),
+        radial-gradient(circle, var(--primary-success) 20%, transparent 20%),
+        radial-gradient(circle, transparent 10%, var(--primary-success) 15%, transparent 20%),
+        radial-gradient(circle, var(--primary-success) 20%, transparent 20%),
+        radial-gradient(circle, var(--primary-success) 20%, transparent 20%),
+        radial-gradient(circle, var(--primary-success) 20%, transparent 20%),
+        radial-gradient(circle, var(--primary-success) 20%, transparent 20%);
+    background-size: 15% 15%, 20% 20%, 18% 18%, 20% 20%, 15% 15%, 20% 20%, 18% 18%;
+    background-position: 50% 0%;
+    animation: messagebottomBubbles 0.6s ease;
+}
+
+@keyframes messagebottomBubbles {
+    0% {
+        background-position: 10% -10%, 30% 10%, 55% -10%, 70% -10%, 85% -10%,
+            70% -10%, 70% 0%;
+    }
+
+    50% {
+        background-position: 0% 80%, 20% 80%, 45% 60%, 60% 100%, 75% 70%, 95% 60%,
+            105% 0%;
+    }
+
+    100% {
+        background-position: 0% 90%, 20% 90%, 45% 70%, 60% 110%, 75% 80%, 95% 70%,
+            110% 10%;
+        background-size: 0% 0%, 0% 0%, 0% 0%, 0% 0%, 0% 0%, 0% 0%;
+    }
+}
+
+.send-message-btn ion-icon {
+    font-size: 18px;
+}
+
+.profileDashboard {
     border: 1px solid var(--alive-blue);
     border-radius: 8px;
     padding: 20px;
     margin-bottom: 20px;
 }
 
-.title-box, .security-title-box {
+.title-box {
     display: flex;
     justify-content: space-between;
     align-items: center;
     margin-bottom: 20px;
     padding-bottom: 10px;
-    border-bottom: 1px solid var(--secondry-gray);
 }
 
-.title-box p, .security-title-box p {
+.title-box p {
     font-family: var(--primary-font);
     font-size: 18px;
     color: var(--font-color-primary);
 }
 
-.switch {
+.dashboard-container {
+    min-height: 200px;
+}
+
+.dashboard-placeholder {
     display: flex;
+    justify-content: center;
     align-items: center;
-    gap: 10px;
-}
-
-.toggle-container {
-    position: relative;
-    width: 50px;
-    height: 24px;
-}
-
-.toggle-input {
-    opacity: 0;
-    width: 0;
-    height: 0;
-}
-
-.toggle-label {
-    position: absolute;
-    cursor: pointer;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: var(--socondry-black);
-    transition: .4s;
-    border-radius: 34px;
-}
-
-.toggle-label:before {
-    position: absolute;
-    content: "";
-    height: 16px;
-    width: 16px;
-    left: 4px;
-    bottom: 4px;
-    background-color: white;
-    transition: .4s;
-    border-radius: 50%;
-}
-
-.toggle-input:checked + .toggle-label {
-    background-color: var(--primary-success);
-}
-
-.toggle-input:checked + .toggle-label:before {
-    transform: translateX(26px);
-}
-
-.field-container {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 20px;
-    margin-bottom: 20px;
-}
-
-.form-field {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.form-field label {
-    font-size: 14px;
     color: var(--font-color-secondry);
-}
-
-.input-field {
-    background-color: rgba(255, 255, 255, 0.05);
-    border: 1px solid var(--secondry-gray);
-    border-radius: 6px;
-    padding: 12px 15px;
-    color: var(--font-color-primary);
-    font-family: var(--socondry-font);
-    width: 100%;
-    transition: border-color 0.3s ease;
-}
-
-.input-field:focus {
-    outline: none;
-    border-color: var(--secondary-blue);
-}
-
-.input-field.invalid {
-    border-color: var(--primary-danger);
-}
-
-.password-container {
-    position: relative;
-}
-
-.toggle-password {
-    position: absolute;
-    right: 10px;
-    top: 50%;
-    transform: translateY(-50%);
-    background: none;
-    border: none;
-    cursor: pointer;
-}
-
-.toggle-password ion-icon {
-    font-size: 20px; /* Slightly smaller for better fit */
-    color: var(--font-color-secondry);
-    transition: color 0.3s ease;
-}
-
-.toggle-password ion-icon:hover {
-    color: var(--alive-blue);
-}
-
-.toggle-password ion-icon.hide-password {
-    display: none; /* Default state for hidden icon */
-}
-
-.toggle-password ion-icon.show-password[hidden],
-.toggle-password ion-icon.hide-password:not([hidden]) {
-    display: inline-block; /* Toggle visibility */
-}
-
-.password-strength {
-    display: flex;
-    gap: 5px;
-    margin-top: 5px;
-}
-
-.strength-bar {
-    height: 4px;
-    flex: 1;
-    background-color: var(--secondry-gray);
-    border-radius: 2px;
-}
-
-.strength-bar.weak {
-    background-color: var(--primary-danger);
-}
-
-.strength-bar.fair {
-    background-color: var(--primary-warning);
-}
-
-.strength-bar.good {
-    background-color: var(--socondry-success);
-}
-
-.strength-bar.strong {
-    background-color: var(--primary-success);
-}
-
-.strength-text {
-    font-size: 12px;
-    color: var(--font-color-secondry);
-    margin-top: 5px;
-}
-
-.error {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    color: var(--primary-danger);
-    font-size: 12px;
-}
-
-.error-icon {
-    width: 14px;
-    height: 14px;
-}
-
-.update-row {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 20px;
-}
-
-.update-btn {
-    background-color: var(--secondary-blue);
-    color: var(--white);
-    border: none;
-    border-radius: 6px;
-    padding: 12px 20px;
-    font-family: var(--socondry-font);
-    font-weight: bold;
-    cursor: pointer;
-    transition: background-color 0.3s ease;
-}
-
-.update-btn:hover {
-    background-color: var(--alive-blue);
+    font-style: italic;
 }
 
 .notification {
@@ -488,7 +478,7 @@
 }
 
 .notification-icon[hidden] {
-    display: none; /* Ensure hidden icons don’t take space */
+    display: none; /* Ensure hidden icons don't take space */
 }
 
 .notification-message {
@@ -507,15 +497,293 @@
         justify-content: center;
     }
     
-    .field-container {
-        grid-template-columns: 1fr;
+    .friend-actions {
+        justify-content: center;
+        margin-top: 10px;
     }
 }
 
-.icon-fallback {
-    display: inline-block;
-    width: 24px;
-    height: 24px;
-    vertical-align: middle;
-    color: var(--socondry-black); /* Fallback color */
+/*-------
+    Profile Page CSS End
+    -------*/
+
+    .game-container {
+        /* max-width: ; */
+        margin: 0 auto;
+        /* background: rgb(8, 0, 0); */
+        margin: 2rem auto;
+        /* border: 1px solid rgb(255, 153, 0); */
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        overflow: hidden;
+	width: 70%;
+      }
+      
+      .tabs {
+        display: flex;
+        border-bottom: 1px solid var(--border-color);
+        background-color: var(--background-color);
+      }
+      
+      .tab-button {
+        padding: 15px 20px;
+        flex: 1;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        border: none;
+        border-bottom: 3px solid transparent;
+        font-weight: bold;
+        color: var(--text-color);
+        background-color: transparent;
+        font-size: 16px;
+      }
+      
+      .tab-button:hover {
+        background-color: var(--hover-color);
+        color: white;
+      }
+      
+      .tab-button.active {
+        border-bottom-color: var(--primary-color);
+        background-color: var(--active-color);
+        color: white;
+      }
+      
+      .tab-content {
+        padding: 20px;
+        opacity: 0;
+        height: 0;
+        overflow: hidden;
+        transition: opacity 0.5s ease, transform 0.5s ease;
+        transform: translateY(20px);
+        position: absolute;
+        flex: 1;
+      }
+      
+      .tab-content.active {  
+        opacity: 1;
+        height: auto;
+        transform: translateY(0);
+        position: relative;
+        transition-delay: 0.1s;
+      }
+      
+      .all-active .tab-content.active {
+        width: calc(50% - 30px);
+        float: left;
+        margin: 10px;
+        box-sizing: border-box;
+      }
+      
+      /* Clear float after content */
+      .content-container::after {
+        content: "";
+        display: table;
+        clear: both;
+      }
+      
+      .content-container {
+        position: relative;
+        height: 70vh;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+      }
+      
+      h2 {
+        margin-top: 0;
+        color: var(--primary-color);
+        border-bottom: 2px solid var(--secondary-color);
+        padding-bottom: 10px;
+      }
+      
+      /* ********************* End of Tab selctor **************************** */
+        .history-contentTab{
+          overflow: auto;
+          height: 100% !important;
+        }
+      
+        .history-contentTab::-webkit-scrollbar {
+          width: 0.6rem;
+      }
+      .history-contentTab::-webkit-scrollbar-thumb {
+          background-image: linear-gradient(180deg, var(--alive-blue), transparent);
+          border-radius: 1rem;
+      }
+      .history-contentTab::-webkit-scrollbar-track {
+          background-color: var(--dead-blue);
+      }
+        .stats-contentTab{
+          /* border: 1px solid #ffff00; */
+          border-radius: 16px;
+          overflow: hidden;
+          padding: 5rem;
+          margin-inline: 1rem;
+          display: grid;
+          grid-template-columns: repeat(10,1fr);
+          grid-template-rows: repeat(10, 1fr);
+          gap: 20px;
+          flex:1;
+          /* background-color: aquamarine; */
+        }
+      
+        /* all the parent componenet */
+        .match-stats-container ,.dashboard-charts, .stats-container {
+          border: 1px solid var(--alive-blue);
+          /* display: flex; */
+          /* background: rgba(255, 255, 255, 0.15); */
+          border-radius: 16px;
+          overflow: hidden;
+          background: var(--secondary-blue-off);
+          padding: 20px;
+        }
+        /* Stats Cards Styles */
+        .stats-container {
+          border: 1px solid var(--alive-blue);
+          display: flex;
+          grid-column: 1 / span 5;
+          grid-row: 1 / span 3;
+        }
+        /* This rul added using Javascript */
+       
+        /* Dashboard Charts Layout */
+        .dashboard-charts {
+          display: flex;
+          gap: 20px;
+          flex-wrap: wrap;
+          grid-column: 6 / span 5;
+          grid-row: 1 / span 10;
+        }
+        
+      
+        .match-stats-container {
+          flex: 1;
+          padding: 20px;
+          grid-column: 1 / span 5;
+          grid-row: 4 / span 7;
+        }
+      
+        .chart-title {
+          margin-top: 0;
+          margin-bottom: 20px;
+          font-size: 24px;
+          font-weight: normal;
+        }
+      
+        .frame-indicator {
+          font-size: 12px;
+          color: rgba(255, 255, 255, 0.7);
+          margin-bottom: 10px;
+        }
+      
+        /* Match Stats Styles */
+        .match-stats-title {
+          text-align: center;
+          font-size: 28px;
+          margin-bottom: 40px;
+          font-weight: normal;
+        }
+      
+        .stats-rows {
+          display: flex;
+          flex-direction: column;
+          gap: 30px;
+        }
+      
+        .stat-row {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+      
+        .stat-bar {
+          height: 30px;
+          border-radius: 15px;
+          position: relative;
+          overflow: hidden;
+        }
+      
+        .stat-bar-fill {
+          position: absolute;
+          top: 0;
+          left: 0;
+          height: 100%;
+          border-radius: 15px;
+          transition: width 1s ease-out;
+        }
+      
+        .win-bar {
+          background-color: var(--win-color);
+        }
+      
+        .draw-bar {
+          background-color: var(--draw-color);
+        }
+      
+        .loss-bar {
+          background-color: var(--loss-color);
+        }
+      
+        @media (max-width: 992px) {
+          .dashboard-charts {
+            flex-direction: column;
+          }
+          
+          .chart-container, .match-stats-container {
+            width: 100%;
+            min-width: unset;
+          }
+        }
+      
+        @media (max-width: 768px) {
+          .stats-container {
+            flex-direction: column;
+          }
+          
+          .stat-card:not(:last-child)::after {
+            right: 20%;
+            left: 20%;
+            top: auto;
+            bottom: 0;
+            width: auto;
+            height: 1px;
+          }
+        }
+
+.content-container.all-active {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+  padding: 20px;
+}
+
+.content-container.all-active .tab-content {
+  opacity: 1;
+  height: auto;
+  position: relative;
+  transform: translateY(0);
+}
+
+.content-container.all-active .stats-contentTab {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px;
+}
+
+.content-container.all-active .stats-container,
+.content-container.all-active .match-stats-container {
+  grid-column: auto;
+  grid-row: auto;
+  width: 100%;
+}
+
+.content-container.all-active .dashboard-charts {
+  display: none;
+}
+
+.content-container.all-active #history-content {
+  height: 100%;
+  overflow-y: auto;
 }

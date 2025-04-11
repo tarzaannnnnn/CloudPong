@@ -30,7 +30,7 @@ template.innerHTML = /*html*/ `
                     </div>
                     <ul class="dropdown-list">
                         <li class="dropdown-item">
-                            <router-link to="/profile">
+                            <router-link to="/users">
                                 <span slot="title">Profile</span>
                             </router-link>
                         </li>

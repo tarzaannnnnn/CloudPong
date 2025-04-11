@@ -490,23 +490,61 @@ class PublicUserView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, id=None, username=None):
+        logger.info(f"Request: {request.path}, id={id}, username={username}, auth_user={request.user.username}")
         try:
             if id is not None:
+                logger.info(f"Fetching by id={id}")
                 user = User.objects.get(id=id)
             elif username is not None:
+                logger.info(f"Fetching by username={username}")
                 user = User.objects.get(username=username)
             else:
+                logger.warning("No id or username provided")
                 return Response({'error': 'ID or username required'}, status=status.HTTP_400_BAD_REQUEST)
             serializer = PublicUserSerializer(user)
-            return Response(serializer.data)
+            logger.info(f"Returning user: {user.username}, data={serializer.data}")
+            return Response(serializer.data, status=status.HTTP_200_OK)
         except User.DoesNotExist:
+            logger.warning(f"User not found: id={id}, username={username}")
             return Response({'error': 'User not found'}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            logger.error(f"Unexpected error: {str(e)}")
+            return Response({'error': 'Internal server error'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class FriendRequestViewSet(viewsets.ModelViewSet):
-    queryset = FriendRequest.objects.all()
     serializer_class = FriendRequestSerializer
     permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return Friendship.objects.filter(user=self.request.user)
+
+    @action(detail=False, methods=['get'], url_path='status/(?P<user_id>[^/.]+)')
+    def check_status(self, request, user_id=None):
+        try:
+            target_user = User.objects.get(id=user_id)
+        except User.DoesNotExist:
+            return Response({'error': 'User not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        friendship_exists = Friendship.objects.filter(
+            (Q(user=request.user, friend=target_user) | Q(user=target_user, friend=request.user))
+        ).exists()
+        if friendship_exists:
+            return Response({'status': 'accepted'})
+
+        sent_request = FriendRequest.objects.filter(
+            from_user=request.user, to_user=target_user, status='pending'
+        ).first()
+        if sent_request:
+            return Response({'status': 'pending'})
+
+        received_request = FriendRequest.objects.filter(
+            from_user=target_user, to_user=request.user, status='pending'
+        ).first()
+        if received_request:
+            return Response({'status': 'received', 'request_id': received_request.id})
+
+        return Response({'status': 'none'})
 
     def perform_create(self, serializer):
         serializer.save(from_user=self.request.user)
@@ -537,6 +575,26 @@ class FriendshipViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         return Friendship.objects.filter(user=self.request.user)
+
+
+class FriendshipStatusView(APIView):
+    def get(self, request, user_id):
+        try:
+            target_user = User.objects.get(id=user_id)
+            friendship = Friendship.objects.filter(
+                (Q(user=request.user, friend=target_user) | Q(user=target_user, friend=request.user))
+            ).first()
+            if friendship:
+                return Response({"status": "accepted"})
+            request_sent = FriendRequest.objects.filter(from_user=request.user, to_user=target_user).first()
+            request_received = FriendRequest.objects.filter(from_user=target_user, to_user=request.user).first()
+            if request_sent:
+                return Response({"status": "pending"})
+            if request_received:
+                return Response({"status": "received", "request_id": request_received.id})
+            return Response({"status": "none"})
+        except User.DoesNotExist:
+            return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
 
 
 class GameViewSet(viewsets.ModelViewSet):
@@ -692,7 +750,6 @@ class LeaderboardView(APIView):
         serializer = PublicUserSerializer(users, many=True)
         return Response(serializer.data)
 
-
 class DashboardView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -705,7 +762,7 @@ class DashboardView(APIView):
             'losses': user.losses,
             'draws': user.draws,
             'win_rate': user.win_rate,
-            'game_history': GameSerializer(games, many=True).data
+            'game_history': GameSerializer(games, many=True).data if games.exists() else []
         }
         return Response(data)
 
