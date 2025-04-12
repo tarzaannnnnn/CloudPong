@@ -60,8 +60,6 @@ TEMPLATES = [
     },
 ]
 
-#WSGI_APPLICATION = 'transcendence.wsgi.application'
-
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
@@ -73,7 +71,7 @@ DATABASES = {
     }
 }
 
-ASGI_APPLICATION = 'transcendence.asgi.application'  # just for the websocket and chat backend part
+ASGI_APPLICATION = 'transcendence.asgi.application'
 
 CHANNEL_LAYERS = {
     'default': {
@@ -143,11 +141,27 @@ AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
 
-CORS_ALLOWED_ORIGINS = ['https://localhost']
+CORS_ALLOWED_ORIGINS = ['https://localhost', 'http://localhost', 'wss://localhost', 'ws://localhost']
 CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOW_ALL_ORIGINS = True 
 
+CORS_ALLOW_HEADERS = [
+    'accept',
+    'accept-encoding',
+    'authorization',
+    'content-type',
+    'dnt',
+    'origin',
+    'user-agent',
+    'x-csrftoken',
+    'x-requested-with',
+    'sec-websocket-protocol',
+    'sec-websocket-version',
+    'sec-websocket-key',
+    'sec-websocket-extensions',
+]
 
-CSRF_TRUSTED_ORIGINS = ['https://localhost']
+CSRF_TRUSTED_ORIGINS = ['https://localhost', 'http://localhost']
 CSRF_COOKIE_SECURE = True
 CSRF_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SECURE = True

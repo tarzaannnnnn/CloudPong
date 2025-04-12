@@ -22,8 +22,9 @@ python manage.py migrate
 
 echo "[_] - update profile_picture"
 mkdir -p /app/media/profile_pics/
-wget -q 'https://0x0.st/X4BZ.png' -O /app/media/profile_pics/default.png
+mkdir -p /app/media/sounds/
+wget -q 'https://0x0.st/8p_G.png' -O /app/media/profile_pics/default.png
+wget -q 'https://0x0.st/8p_E.mp3' -O /app/media/sounds/notification.mp3
 
 echo "[+] - starting the rest api server"
-#python manage.py runserver 0.0.0.0:8000
 daphne -b 0.0.0.0 -p 8000 transcendence.asgi:application

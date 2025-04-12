@@ -67,10 +67,25 @@ class GameSerializer(serializers.ModelSerializer):
 class MessageSerializer(serializers.ModelSerializer):
     sender = UserSerializer(read_only=True)
     recipient = UserSerializer(read_only=True)
-
+    recipient_id = serializers.IntegerField(write_only=True)
+    
     class Meta:
         model = Message
-        fields = ['id', 'sender', 'recipient', 'content', 'timestamp', 'is_emoji']
+        fields = ['id', 'sender', 'recipient', 'recipient_id', 'content', 'timestamp', 'is_emoji']
+        
+    def create(self, validated_data):
+        recipient_id = validated_data.pop('recipient_id')
+        recipient = User.objects.get(id=recipient_id)
+        user = self.context['request'].user
+        
+        # Create the message with proper recipient linking
+        message = Message.objects.create(
+            sender=user,
+            recipient=recipient,
+            content=validated_data.get('content'),
+            is_emoji=validated_data.get('is_emoji', False)
+        )
+        return message
 
 
 class UserBlockSerializer(serializers.ModelSerializer):

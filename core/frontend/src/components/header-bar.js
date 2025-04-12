@@ -127,16 +127,14 @@ class Headerbar extends HTMLElement {
 
       if (e.key === "ArrowDown") {
         const searchResultsListItems = this.shadow.querySelectorAll(".search-result-list-item");
-        let index = -1;
-        searchResultsListItems.forEach((item, i) => {
-          if (item.classList.contains("active")) {
-            item.classList.remove("active");
-            index = i;
-          }
+        let index = Array.from(searchResultsListItems).findIndex((item) => {
+          return item.classList.contains("active");
         });
         if (index === searchResultsListItems.length - 1) index = -1;
-        searchResultsListItems[index + 1].classList.add("active");
-        searchResultsListItems[index + 1].focus();
+        if (searchResultsListItems.length > 0 && searchResultsListItems[index + 1]) {
+          searchResultsListItems[index + 1].classList.add("active");
+          searchResultsListItems[index + 1].focus();
+        }
       }
 
       if (e.key === "ArrowUp") {
@@ -149,8 +147,10 @@ class Headerbar extends HTMLElement {
           }
         });
         if (index === 0) index = searchResultsListItems.length;
-        searchResultsListItems[index - 1].classList.add("active");
-        searchResultsListItems[index - 1].focus();
+        if (searchResultsListItems.length > 0 && searchResultsListItems[index - 1]) {
+          searchResultsListItems[index - 1].classList.add("active");
+          searchResultsListItems[index - 1].focus();
+        }
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         searchInput.focus();
@@ -211,7 +211,7 @@ class Headerbar extends HTMLElement {
 
             li.classList.add("search-result-list-item");
             li.addEventListener("click", () => {
-              window.location.href = `/users/${user.username}`; // Redirect to user profile
+              app.state.currentPage = `/users/${user.username}`; // Redirect to user profile using app state
             });
             profilePic.classList.add("profile-picture");
             profileName.classList.add("profile-name");

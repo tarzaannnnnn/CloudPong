@@ -1235,7 +1235,8 @@ class PublicProfile extends HTMLElement {
       }
       
       console.log("Sending friend request to user ID:", this.profileUserId);
-      const result = await this.#api.sendFriendRequest(this.profileUserId);
+      await this.#api.sendFriendRequest(this.profileUserId);
+      await new Promise(resolve => setTimeout(resolve, 1000));
       this.friendshipStatus = "pending";
       this.updateFriendButton();
       this.showNotification("Friend request sent successfully", true);

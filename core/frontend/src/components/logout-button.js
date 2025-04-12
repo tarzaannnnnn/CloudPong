@@ -11,12 +11,19 @@ class LogoutButton extends HTMLElement {
 
   connectedCallback() {
     this.innerHTML = template.innerHTML;
-    this.addEventListener("click", this.logout);
+    // Use arrow function to preserve 'this' context correctly
+    const logoutButton = this.querySelector('.logout-button');
+    if (logoutButton) {
+      logoutButton.addEventListener("click", (e) => this.logout(e));
+    }
   }
 
   disconnectedCallback() {
     this.innerHTML = "";
-    this.removeEventListener("click", this.logout);
+    const logoutButton = this.querySelector('.logout-button');
+    if (logoutButton) {
+      logoutButton.removeEventListener("click", (e) => this.logout(e));
+    }
   }
 
   static get observedAttributes() {
@@ -27,10 +34,25 @@ class LogoutButton extends HTMLElement {
     this.innerHTML = newValue;
   }
 
-  logout() {
+  logout(e) {
+    e.preventDefault();
+    console.log('Logging out...');
+    
+    // Clear all storage
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('refresh_token');
     localStorage.clear();
     sessionStorage.clear();
-    app.state.currentPage = "/login";
+    
+    // Clear any cookies
+    document.cookie.split(';').forEach(cookie => {
+      document.cookie = cookie.replace(/^ +/, '').replace(/=.*/, '=;expires=' + new Date().toUTCString() + ';path=/');
+    });
+    
+    console.log('All tokens cleared');
+    
+    // Redirect to login page using app state
+    app.state.currentPage = '/login';
   }
 }
 
