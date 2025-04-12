@@ -27,8 +27,10 @@ const routerCore = async () => {
       const pathParts = pathname.split("/").filter(Boolean);
       const params = {};
 
-      if (route.path === pathname) return { route, isMatch: true, params };
+      // If exact match
+      if (route.path === pathname) return { route, isMatch: true, params, matchScore: 100 };
 
+      // Check for dynamic route match
       if (routeParts.length === pathParts.length) {
         const isMatch = routeParts.every((part, i) => {
           if (part.startsWith(":")) {
@@ -37,13 +39,21 @@ const routerCore = async () => {
           }
           return part === pathParts[i];
         });
-        if (isMatch) return { route, isMatch: true, params };
+        if (isMatch) {
+          // Calculate how many static parts match (higher score for more static matches)
+          const staticMatchCount = routeParts.filter((part, i) => !part.startsWith(":") && part === pathParts[i]).length;
+          return { route, isMatch: true, params, matchScore: 50 + staticMatchCount * 10 };
+        }
       }
-      return { route, isMatch: false, params: {} };
+      return { route, isMatch: false, params: {}, matchScore: 0 };
     });
 
-    let match = potentialMatches.find(m => m.isMatch);
+    // Sort matches by score (highest first) and take the best match
+    const matches = potentialMatches.filter(m => m.isMatch).sort((a, b) => b.matchScore - a.matchScore);
+    
+    let match = matches[0];
     if (!match) {
+      console.log("No route match found, showing 404");
       match = {
         route: { path: "/404", view: async () => `<router-link to="/">GO HOME</router-link>` },
         params: {},

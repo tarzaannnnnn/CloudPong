@@ -4,7 +4,7 @@ template.innerHTML = /*html*/ `
   <div id="header-bar" class="header-bar">
       <header class="header">
             <div class="logo" onclick="app.state.currentPage = '/home'" style="cursor: pointer;">
-                <ion-icon src="src/assets/images/42_logo.svg"></ion-icon>
+                <ion-icon src="/src/assets/images/42_logo.svg"></ion-icon>
             </div>
             <div class="search_wraper" style="--showResult:true">
                 <input type="text" id="search" class="search" placeholder="Quick search..." maxlength="30" tabindex="1">
@@ -19,12 +19,12 @@ template.innerHTML = /*html*/ `
             </div>
             <div class="profile-section" tabindex="3">
                 <div class="avatar">
-                    <img src="src/assets/images/default.jpg" alt="avatar" class="avatarImage">
+                    <img src="/src/assets/images/default.jpg" alt="avatar" class="avatarImage">
                 </div>
                 <nav class="dropdown">
                     <div class="profile-avatar-container">
                         <div class="profile-avatar">
-                            <img src="src/assets/images/default.jpg" alt="avatar" class="profileAvatarImage">
+                            <img src="/src/assets/images/default.jpg" alt="avatar" class="profileAvatarImage">
                         </div>
                         <span class="profile-name">Guest</span>
                     </div>
@@ -60,7 +60,7 @@ class Headerbar extends HTMLElement {
     this.shadow = this.attachShadow({ mode: "open" });
     const linkElem = document.createElement("link");
     linkElem.setAttribute("rel", "stylesheet");
-    linkElem.setAttribute("href", "src/assets/style/header-bar.css");
+    linkElem.setAttribute("href", "/src/assets/style/header-bar.css");
     this.shadow.appendChild(linkElem);
   }
 
@@ -217,7 +217,7 @@ class Headerbar extends HTMLElement {
             profileName.classList.add("profile-name");
             profileUsername.classList.add("profile-username");
             profileUsername.textContent = `@${user.username}`;
-            profilePic.style.backgroundImage = `url(${user.profile_picture_url || 'src/assets/images/default.jpg'})`;
+            profilePic.style.backgroundImage = `url(${user.profile_picture_url || '/src/assets/images/default.jpg'})`;
             profileName.textContent = user.first_name || user.username;
             li.appendChild(profilePic);
             li.appendChild(profileName);

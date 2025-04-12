@@ -113,7 +113,6 @@ template.innerHTML = /*html*/ `
       </div>
     </div>
   </div>
-  <cloud-moving></cloud-moving>
   <div class="notification" id="notification">
     <div class="notification-content">
       <ion-icon name="checkmark-circle-outline" class="notification-icon success"></ion-icon>
@@ -212,6 +211,14 @@ template.innerHTML = /*html*/ `
   margin-bottom: 5px;
 }
 
+.friend-btn-with-hover {
+  transition: all 0.3s ease;
+}
+
+.friend-btn-with-hover:hover {
+  transform: scale(1.05);
+}
+
 .friend-status {
   color: var(--font-color-secondry);
   font-size: 14px;
@@ -230,7 +237,8 @@ template.innerHTML = /*html*/ `
 class PublicProfile extends HTMLElement {
   #api = {
     async fetchUserProfile(userId) {
-      const url = userId ? `https://localhost/api/users/${userId}/` : "https://localhost/api/users/me/";
+      // For numeric IDs or 'me'
+      const url = userId ? `https://localhost/api/users/by-id/${userId}/` : "https://localhost/api/users/me/";
       console.log("Fetching URL:", url);
       try {
         const response = await fetch(url, {
@@ -251,14 +259,125 @@ class PublicProfile extends HTMLElement {
         }
         const data = await response.json();
         console.log("Response data:", data);
-        // Validate that the returned username matches the requested userId
-        if (userId && data.username !== userId) {
-          console.error("Received data for wrong user:", data.username, "expected:", userId);
-          return null;
+        
+        // CRITICAL: Set the profileUserId immediately for API calls
+        if (data && data.id) {
+          this.profileUserId = data.id;
+          console.log("✅ Set profileUserId from profile lookup:", this.profileUserId);
+        } else {
+          console.error("❌ No user ID found in profile API response");
         }
+        
         return data;
       } catch (error) {
         console.error("Error fetching user profile:", error);
+        return null;
+      }
+    },
+    
+    async fetchUserIdFromUsername(username) {
+      console.log(`Searching for user ID by username: https://localhost/api/users/search/?search=${username}`);
+      try {
+        const response = await fetch(`https://localhost/api/users/search/?search=${username}`, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
+            "Content-Type": "application/json",
+          },
+          credentials: "include",
+        });
+        
+        if (!response.ok) {
+          console.log(`User search failed with status: ${response.status}`);
+          
+          // Try the direct lookup by username as fallback
+          return this.tryDirectUsernameLookup(username);
+        }
+        
+        const users = await response.json();
+        if (users.length > 0) {
+          // First try exact match
+          const exactMatch = users.find(u => u.username === username);
+          if (exactMatch) return exactMatch.id;
+          
+          // Fall back to the first result
+          return users[0].id;
+        }
+        
+        // If search returns empty but we have a username, try direct lookup
+        return this.tryDirectUsernameLookup(username);
+      } catch (error) {
+        console.error("Error fetching user ID from username:", error);
+        // Try the direct lookup by username as fallback
+        return this.tryDirectUsernameLookup(username);
+      }
+    },
+    
+    // Add a fallback method for direct username lookup
+    async tryDirectUsernameLookup(username) {
+      try {
+        console.log(`Trying direct username lookup: ${username}`);
+        const response = await fetch(`https://localhost/api/users/by-username/${username}/`, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
+            "Content-Type": "application/json",
+          },
+          credentials: "include",
+        });
+        
+        if (!response.ok) return null;
+        
+        const userData = await response.json();
+        return userData.id;
+      } catch (error) {
+        console.error("Error in direct username lookup:", error);
+        return null;
+      }
+    },
+    
+    async fetchUserByUsername(username) {
+      try {
+        // Use the new dedicated username-specific API endpoint
+        const url = `https://localhost/api/users/by-username/${username}/`;
+        console.log("Fetching user by username URL:", url);
+        
+        const response = await fetch(url, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
+            "Content-Type": "application/json",
+          },
+          credentials: "include",
+        });
+        
+        console.log("Username lookup response status:", response.status);
+        if (!response.ok) {
+          if (response.status === 404) {
+            console.log("User not found by username");
+            return null;
+          }
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        
+        const data = await response.json();
+        console.log("Username lookup data:", data);
+        
+        // Get user ID using additional lookup if not directly included
+        if (data && data.id) {
+          this.profileUserId = data.id;
+          console.log("✅ Set profileUserId directly from response:", this.profileUserId);
+        } else if (data && data.username) {
+          // The PublicUserSerializer doesn't include ID - make an additional request
+          // to get the ID using the username we now have
+          await this.fetchUserIdFromUsername(data.username);
+        } else {
+          console.error("❌ No user data found in API response");
+        }
+        
+        return data;
+      } catch (error) {
+        console.error("Error fetching user by username:", error);
         return null;
       }
     },
@@ -281,7 +400,8 @@ class PublicProfile extends HTMLElement {
       }
     },
 
-    async sendFriendRequest(toUserId) {
+    async sendFriendRequest(targetUserId) {
+      console.log("Sending friend request to user ID:", targetUserId);
       try {
         const response = await fetch("https://localhost/api/friend-requests/", {
           method: "POST",
@@ -289,24 +409,147 @@ class PublicProfile extends HTMLElement {
             Authorization: `Bearer ${localStorage.getItem("access_token")}`,
             "Content-Type": "application/json",
           },
+          body: JSON.stringify({
+            to_user_id: targetUserId
+          }),
           credentials: "include",
-          body: JSON.stringify({ to_user: toUserId }),
         });
-        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-        return response.json();
+
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const data = await response.json();
+        console.log("Friend request response:", data);
+        return data;
       } catch (error) {
         console.error("Error sending friend request:", error);
         throw error;
       }
     },
-
-    async checkFriendshipStatus(targetUserId) {
+    
+    async removeFriend(friendId) {
+      console.log("Removing friend with ID:", friendId);
       try {
-        const response = await fetch(`https://localhost/api/friends/status/${targetUserId}/`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem("access_token")}` },
+        const response = await fetch(`https://localhost/api/friends/remove/${friendId}/`, {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
+            "Content-Type": "application/json",
+          },
           credentials: "include",
         });
-        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const data = await response.json();
+        console.log("Friend removal response:", data);
+        return data;
+      } catch (error) {
+        console.error("Error removing friend:", error);
+        throw error;
+      }
+    },
+    
+    async cancelFriendRequest(userId) {
+      console.log("Canceling friend request to user ID:", userId);
+      try {
+        const response = await fetch(`https://localhost/api/friend-requests/cancel/${userId}/`, {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
+            "Content-Type": "application/json",
+          },
+          credentials: "include",
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const data = await response.json();
+        console.log("Cancel request response:", data);
+        return data;
+      } catch (error) {
+        console.error("Error canceling friend request:", error);
+        throw error;
+      }
+    },
+    
+    async blockUser(userId) {
+      console.log("Blocking user ID:", userId);
+      try {
+        const response = await fetch("https://localhost/api/blocks/", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            blocked_user_id: userId
+          }),
+          credentials: "include",
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const data = await response.json();
+        console.log("Block user response:", data);
+        return data;
+      } catch (error) {
+        console.error("Error blocking user:", error);
+        throw error;
+      }
+    },
+    
+    async unblockUser(userId) {
+      console.log("Unblocking user ID:", userId);
+      try {
+        const response = await fetch(`https://localhost/api/blocks/unblock/${userId}/`, {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
+            "Content-Type": "application/json",
+          },
+          credentials: "include",
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const data = await response.json();
+        console.log("Unblock user response:", data);
+        return data;
+      } catch (error) {
+        console.error("Error unblocking user:", error);
+        throw error;
+      }
+    },
+
+    async checkFriendshipStatus(targetUserId) {
+      if (!targetUserId) {
+        console.log("No targetUserId provided, skipping friendship check");
+        return { status: "none" };
+      }
+      try {
+        // Use the exact API path from your backend URLs
+        const response = await fetch(`https://localhost/api/friends/status/${targetUserId}/`, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
+            "Content-Type": "application/json"
+          },
+          credentials: "include",
+        });
+        if (!response.ok) {
+          console.log(`Friendship status returned ${response.status}, using default status`);
+          return { status: "none" };
+        }
         return response.json();
       } catch (error) {
         console.error("Error checking friendship status:", error);
@@ -346,9 +589,15 @@ class PublicProfile extends HTMLElement {
       return data.access;
     },
 
-    async getFriendsList() {
+    async getFriendsList(userId = null) {
       try {
-        const response = await fetch("https://localhost/api/friends/", {
+        // If userId is provided, get that user's friends, otherwise get current user's friends
+        let url = "https://localhost/api/friends/";
+        if (userId) {
+          url = `https://localhost/api/friends/by-user/${userId}/`;
+        }
+        
+        const response = await fetch(url, {
           method: "GET",
           headers: {
             Authorization: `Bearer ${localStorage.getItem("access_token")}`,
@@ -387,7 +636,8 @@ class PublicProfile extends HTMLElement {
   constructor() {
     super();
     this.shadow = this.attachShadow({ mode: "open" });
-    this.userId = this.getAttribute("username") || null; // Username from attribute or null for current user
+    this.userId = this.getAttribute("username") || null; // Username or ID from attribute or null for current user
+    this.isNumericId = this.userId && !isNaN(parseInt(this.userId)); // Check if it's a numeric ID
     this.currentUserId = null;
     this.friendshipStatus = "none"; // none, pending, accepted, received
     this.friendRequestId = null;
@@ -398,52 +648,112 @@ class PublicProfile extends HTMLElement {
     this.showNotification = this.showNotification.bind(this);
     this.switchDashboardTab = this.switchDashboardTab.bind(this);
     this.loadFriendsList = this.loadFriendsList.bind(this);
+    console.log("Profile initialized with userId:", this.userId, "isNumeric:", this.isNumericId);
   }
 
   async connectedCallback() {
-    this.shadow.appendChild(template.content.cloneNode(true));
-    const linkElem = document.createElement("link");
-    linkElem.setAttribute("rel", "stylesheet");
-    linkElem.setAttribute("href", "/src/assets/style/profile-page.css");
-    this.shadow.appendChild(linkElem);
-
-    const token = localStorage.getItem("access_token");
-    if (!token) {
-      navigateTo("/login");
-      return;
+    if (!this.isConnected) return;
+    
+    try {
+      // Set up the shadow DOM with the template
+      this.shadow.appendChild(template.content.cloneNode(true));
+      const linkElem = document.createElement("link");
+      linkElem.setAttribute("rel", "stylesheet");
+      linkElem.setAttribute("href", "/src/assets/style/profile-page.css");
+      this.shadow.appendChild(linkElem);
+      
+      // Check if user is logged in
+      const token = localStorage.getItem("access_token");
+      if (!token) {
+        console.log("No authentication token found, redirecting to login");
+        if (window.app && app.state) {
+          app.state.currentPage = "/login";
+        } else {
+          window.location.href = "/login";
+        }
+        return;
+      }
+      
+      // Check for user ID in URL parameters if not already set from attribute
+      if (!this.userId) {
+        const urlParams = new URLSearchParams(window.location.search);
+        const urlUsername = urlParams.get("username");
+        const urlId = urlParams.get("id");
+        
+        if (urlUsername) {
+          this.userId = urlUsername;
+          this.isNumericId = false;
+          console.log("Using username from URL:", this.userId);
+        } else if (urlId) {
+          this.userId = urlId;
+          this.isNumericId = true;
+          console.log("Using ID from URL:", this.userId);
+        }
+      }
+      
+      // Load user profile data
+      await this.loadUserProfile();
+      
+      // Check friendship status if not viewing own profile
+      if (!this.isCurrentUser && this.profileUserId) {
+        await this.checkFriendshipStatus();
+      }
+      
+      // Set up event listeners for buttons and tabs
+      this.setupEventListeners();
+      
+      // Initialize with stats tab selected
+      this.switchTab("stats");
+    } catch (error) {
+      console.error("Error in connectedCallback:", error);
+      this.showNotification("An error occurred while loading the profile", false);
     }
-
-    await this.loadUserProfile();
-    if (!this.isCurrentUser) await this.checkFriendshipStatus();
-    this.setupEventListeners();
-
-    // Load dashboard data
-    this.fetchDashboardData()
-      .then(data => {
-        window.dispatchEvent(new CustomEvent("gameStatsLoaded", { detail: data }));
-        window.dispatchEvent(new CustomEvent("minutesChartLoaded", { detail: data }));
-        window.dispatchEvent(new CustomEvent("matchStatsLoaded", { detail: data }));
-        this.renderGameHistory(data.game_history);
-      })
-      .catch(error => console.error("Error fetching dashboard data:", error));
   }
-
-  disconnectedCallback() {
-    this.removeEventListeners();
-  }
-
+  
   async fetchDashboardData() {
     try {
-      const response = await fetch("https://localhost/api/dashboard/", {
-        headers: { Authorization: `Bearer ${localStorage.getItem("access_token")}` },
+      let url = "https://localhost/api/dashboard/";
+      if (this.profileUserId && !this.isCurrentUser) {
+        url = `https://localhost/api/dashboard/${this.profileUserId}/`;
+      }
+      
+      const response = await fetch(url, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("access_token")}`,
+          "Content-Type": "application/json",
+        },
         credentials: "include",
       });
-      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+      
+      if (!response.ok) {
+        if (response.status === 404) {
+          console.log("Dashboard data not found");
+          return { 
+            total_games: 0,
+            wins: 0,
+            losses: 0,
+            draws: 0,
+            win_rate: 0,
+            game_history: [] 
+          };
+        }
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
       const data = await response.json();
+      console.log("Dashboard data received:", data);
       return { ...data, game_history: data.game_history || [] };
     } catch (error) {
       console.error("Error fetching dashboard data:", error);
-      return { game_history: [] };
+      return { 
+        total_games: 0,
+        wins: 0,
+        losses: 0,
+        draws: 0,
+        win_rate: 0,
+        game_history: [] 
+      };
     }
   }
 
@@ -455,38 +765,106 @@ class PublicProfile extends HTMLElement {
   async loadUserProfile() {
     console.log("Fetching profile for userId:", this.userId);
     try {
-      const userData = await this.#api.fetchUserProfile(this.userId);
+      let userData;
+      
+      if (!this.userId) {
+        // No userId specified, fetch current user profile
+        userData = await this.#api.fetchUserProfile(null); // Uses /api/users/me/
+        console.log("Fetched current user profile:", userData);
+        
+        // Ensure profileUserId is set for current user
+        if (userData && userData.id) {
+          this.profileUserId = userData.id;
+          console.log("✅ Set profileUserId for current user:", this.profileUserId);
+        }
+      } else if (this.isNumericId) {
+        // It's a numeric ID, use the ID endpoint
+        console.log("Fetching by numeric ID:", this.userId);
+        userData = await this.#api.fetchUserProfile(this.userId);
+        
+        // Directly set profileUserId from numeric ID
+        this.profileUserId = parseInt(this.userId);
+        console.log("✅ Set profileUserId from numeric ID:", this.profileUserId);
+      } else {
+        // It's a username, use the username endpoint
+        console.log("Fetching by username:", this.userId);
+        userData = await this.#api.fetchUserByUsername(this.userId);
+        
+        // If profileUserId still not set, try to resolve it
+        if (!this.profileUserId && userData && userData.username) {
+          await this.#api.fetchUserIdFromUsername(userData.username);
+        }
+      }
+      
       if (!userData) {
+        console.error("User not found:", this.userId);
         this.showNotification(`User ${this.userId || "profile"} not found`, false);
-        navigateTo("/home"); // Redirect to home if user not found
+        if (window.app && app.state) {
+          app.state.currentPage = "/home";
+        } else {
+          window.location.href = "/home";
+        }
         return;
       }
+      
+      // Final fallback - if we still don't have a profileUserId but have a username
+      if (!this.profileUserId && userData && userData.username) {
+        await this.#api.fetchUserIdFromUsername(userData.username);
+      }
+      
+      console.log("Successfully fetched user data:", userData);
+      
+      // Store the profile user's ID for dashboard fetching later
+      this.profileUserId = userData.id;
+      
+      // Check if we're looking at current user or another user
       const currentUser = await this.#api.fetchCurrentUser();
       if (currentUser) {
         this.currentUserId = currentUser.id;
         this.isCurrentUser = !this.userId || userData.id === this.currentUserId;
+        console.log("Current user check - currentUserId:", this.currentUserId, 
+                   "profileUserId:", userData.id,
+                   "isCurrentUser:", this.isCurrentUser);
       }
+      
       this.populateUserData(userData);
+      
+      // Update UI elements based on whether we're viewing own profile or another user's
       if (this.isCurrentUser) {
-        this.shadow.getElementById("friendActions").classList.add("hidden");
+        const friendActions = this.shadow.getElementById("friendActions");
+        if (friendActions) {
+          friendActions.classList.add("hidden");
+        } else {
+          console.warn("Friend actions element not found");
+        }
+      } else {
+        console.log("Viewing another user's profile - showing friend actions");
       }
+      
+      return userData; // Return the userData so we can use it in the caller
     } catch (error) {
       console.error("Load user profile error:", error);
       this.showNotification("Error loading profile data", false);
-      navigateTo("/home");
+      if (window.app && app.state) {
+        app.state.currentPage = "/home";
+      } else {
+        window.location.href = "/home";
+      }
+      return null;
     }
   }
 
   async checkFriendshipStatus() {
     if (this.isCurrentUser) return;
     try {
-      const targetUser = await this.#api.fetchUserProfile(this.userId);
-      if (!targetUser) {
-        console.error("Target user not found for friendship check");
+      // Use the profileUserId that was already set in loadUserProfile
+      if (!this.profileUserId) {
+        console.error("No profileUserId available for friendship check");
         return;
       }
-      const targetUserId = targetUser.id;
-      const data = await this.#api.checkFriendshipStatus(targetUserId);
+      
+      console.log("Checking friendship status with profileUserId:", this.profileUserId);
+      const data = await this.#api.checkFriendshipStatus(this.profileUserId);
       console.log("Friendship status response:", data);
       this.friendshipStatus = data.status;
       if (data.request_id) {
@@ -516,18 +894,71 @@ class PublicProfile extends HTMLElement {
 
   updateFriendButton() {
     const addFriendBtn = this.shadow.getElementById("addFriendBtn");
+    const friendActionsEl = this.shadow.getElementById("friendActions");
+    
     console.log("Updating friend button with status:", this.friendshipStatus, "requestId:", this.friendRequestId);
+    
+    // First, clear any existing extra buttons
+    const existingExtraButtons = this.shadow.querySelectorAll(".extra-friend-action");
+    existingExtraButtons.forEach(btn => btn.remove());
+    
+    // Add block user button unless we're viewing our own profile
+    if (!this.isCurrentUser) {
+      // Create and add a Block button
+      const blockBtn = document.createElement("button");
+      blockBtn.id = "blockUserBtn";
+      blockBtn.className = "profile-btn extra-friend-action";
+      blockBtn.innerHTML = '<ion-icon name="ban-outline"></ion-icon> Block';
+      blockBtn.style.backgroundColor = "white";
+      blockBtn.style.color = "#333";
+      blockBtn.style.border = "1px solid #ddd";
+      blockBtn.style.marginLeft = "10px";
+      blockBtn.onclick = () => this.handleBlockUser();
+      
+      if (friendActionsEl) {
+        friendActionsEl.appendChild(blockBtn);
+      }
+    }
+    
     switch (this.friendshipStatus) {
+      case "blocked":
+        // User is blocked - show unblock button
+        addFriendBtn.innerHTML = '<ion-icon name="ban-outline"></ion-icon> Blocked';
+        addFriendBtn.style.backgroundColor = "#888";
+        addFriendBtn.classList.add("friend-btn-with-hover");
+        addFriendBtn.dataset.hoverText = "Unblock";
+        addFriendBtn.dataset.hoverColor = "var(--primary-success)";
+        addFriendBtn.dataset.normalText = "Blocked";
+        addFriendBtn.dataset.normalColor = "#888";
+        addFriendBtn.onclick = () => this.handleUnblockUser();
+        break;
+        
       case "accepted":
-        addFriendBtn.textContent = "Friends";
-        addFriendBtn.disabled = true;
+        // When users are friends, show a Friends button that changes to Remove on hover
+        addFriendBtn.innerHTML = '<ion-icon name="people-outline"></ion-icon> Friends';
         addFriendBtn.style.backgroundColor = "var(--primary-success)";
+        addFriendBtn.disabled = false;
+        addFriendBtn.classList.add("friend-btn-with-hover");
+        addFriendBtn.dataset.hoverText = "Remove Friend";
+        addFriendBtn.dataset.hoverColor = "var(--primary-error)";
+        addFriendBtn.dataset.normalText = '<ion-icon name="people-outline"></ion-icon> Friends';
+        addFriendBtn.dataset.normalColor = "var(--primary-success)";
+        addFriendBtn.onclick = () => this.handleRemoveFriend();
         break;
+        
       case "pending":
-        addFriendBtn.textContent = "Request Sent";
-        addFriendBtn.disabled = true;
+        // Friend request sent - show Cancel with hover
+        addFriendBtn.innerHTML = '<ion-icon name="time-outline"></ion-icon> Request Sent';
         addFriendBtn.style.backgroundColor = "var(--primary-warning)";
+        addFriendBtn.disabled = false;
+        addFriendBtn.classList.add("friend-btn-with-hover");
+        addFriendBtn.dataset.hoverText = "Cancel Request";
+        addFriendBtn.dataset.hoverColor = "var(--primary-error)";
+        addFriendBtn.dataset.normalText = '<ion-icon name="time-outline"></ion-icon> Request Sent';
+        addFriendBtn.dataset.normalColor = "var(--primary-warning)";
+        addFriendBtn.onclick = () => this.handleCancelRequest();
         break;
+        
       case "received":
         addFriendBtn.innerHTML = '<ion-icon name="checkmark-outline"></ion-icon> Accept Request';
         addFriendBtn.disabled = false;
@@ -535,11 +966,132 @@ class PublicProfile extends HTMLElement {
         if (this.friendRequestId) {
           addFriendBtn.dataset.requestId = this.friendRequestId;
         }
+        addFriendBtn.onclick = () => this.handleAcceptRequest(this.friendRequestId);
         break;
+        
       default:
         addFriendBtn.innerHTML = '<ion-icon name="person-add-outline"></ion-icon> Add Friend';
         addFriendBtn.disabled = false;
         addFriendBtn.style.backgroundColor = "var(--secondary-blue)";
+        addFriendBtn.classList.remove("friend-btn-with-hover");
+        addFriendBtn.onclick = () => this.handleFriendRequest();
+    }
+    
+    // Add hover effects to the button if it has hover data
+    if (addFriendBtn.classList.contains("friend-btn-with-hover")) {
+      addFriendBtn.addEventListener("mouseenter", this.handleFriendButtonHover.bind(this));
+      addFriendBtn.addEventListener("mouseleave", this.handleFriendButtonHoverEnd.bind(this));
+    } else {
+      addFriendBtn.removeEventListener("mouseenter", this.handleFriendButtonHover.bind(this));
+      addFriendBtn.removeEventListener("mouseleave", this.handleFriendButtonHoverEnd.bind(this));
+    }
+  }
+  
+  handleFriendButtonHover(event) {
+    const button = event.target;
+    // Save the original state if needed
+    button.innerHTML = button.dataset.hoverText;
+    button.style.backgroundColor = button.dataset.hoverColor;
+  }
+  
+  handleFriendButtonHoverEnd(event) {
+    const button = event.target;
+    button.innerHTML = button.dataset.normalText;
+    button.style.backgroundColor = button.dataset.normalColor;
+  }
+  
+  async handleCancelRequest() {
+    console.log("Canceling friend request to user ID:", this.profileUserId);
+    try {
+      if (!this.profileUserId) {
+        console.error("No profileUserId available for canceling request");
+        this.showNotification("Cannot identify user for canceling request", false);
+        return;
+      }
+
+      // Show loading state
+      const addFriendBtn = this.shadow.getElementById("addFriendBtn");
+      if (addFriendBtn) {
+        addFriendBtn.innerHTML = '<ion-icon name="hourglass-outline"></ion-icon> Canceling...';
+        addFriendBtn.disabled = true;
+      }
+      
+      // Call the API to cancel the request
+      await this.#api.cancelFriendRequest(this.profileUserId);
+      
+      // Update status and UI
+      this.friendshipStatus = "none";
+      this.updateFriendButton();
+      this.showNotification("Friend request canceled", true);
+    } catch (error) {
+      console.error("Error canceling friend request:", error);
+      this.showNotification("Failed to cancel friend request", false);
+      this.updateFriendButton(); // Reset button state
+    }
+  }
+  
+  async handleBlockUser() {
+    console.log("Blocking user ID:", this.profileUserId);
+    try {
+      if (!this.profileUserId) {
+        console.error("No profileUserId available for blocking user");
+        this.showNotification("Cannot identify user to block", false);
+        return;
+      }
+
+      // Confirm the block action
+      if (!confirm("Are you sure you want to block this user? They will not be able to see your profile or interact with you.")) {
+        return;
+      }
+      
+      // Show loading state
+      const blockBtn = this.shadow.getElementById("blockUserBtn");
+      if (blockBtn) {
+        blockBtn.innerHTML = '<ion-icon name="hourglass-outline"></ion-icon> Blocking...';
+        blockBtn.disabled = true;
+      }
+      
+      // Call the API to block the user
+      await this.#api.blockUser(this.profileUserId);
+      
+      // Update status and UI
+      this.friendshipStatus = "blocked";
+      this.updateFriendButton();
+      this.showNotification("User blocked successfully", true);
+    } catch (error) {
+      console.error("Error blocking user:", error);
+      this.showNotification("Failed to block user", false);
+      this.updateFriendButton(); // Reset button state
+    }
+  }
+  
+  async handleUnblockUser() {
+    console.log("Unblocking user ID:", this.profileUserId);
+    try {
+      if (!this.profileUserId) {
+        console.error("No profileUserId available for unblocking user");
+        this.showNotification("Cannot identify user to unblock", false);
+        return;
+      }
+
+      // Show loading state
+      const addFriendBtn = this.shadow.getElementById("addFriendBtn");
+      if (addFriendBtn) {
+        addFriendBtn.innerHTML = '<ion-icon name="hourglass-outline"></ion-icon> Unblocking...';
+        addFriendBtn.disabled = true;
+      }
+      
+      // Call the API to unblock the user
+      await this.#api.unblockUser(this.profileUserId);
+      
+      // Update status and UI
+      this.friendshipStatus = "none";
+      this.updateFriendButton();
+      this.showNotification("User unblocked successfully", true);
+    } catch (error) {
+      console.error("Error unblocking user:", error);
+      this.showNotification("Failed to unblock user", false);
+      this.updateFriendButton(); // Reset button state
     }
   }
 
@@ -558,7 +1110,13 @@ class PublicProfile extends HTMLElement {
     }
 
     if (sendMessageBtn && !this.isCurrentUser) {
-      sendMessageBtn.addEventListener("click", () => navigateTo(`/chat?recipient_id=${this.userId}`));
+      sendMessageBtn.addEventListener("click", () => {
+        if (window.app && app.state) {
+          app.state.currentPage = `/chat?recipient_id=${this.userId}`;
+        } else {
+          window.location.href = `/chat?recipient_id=${this.userId}`;
+        }
+      });
     }
 
     const tabButtons = this.shadow.querySelectorAll(".tab-button");
@@ -594,6 +1152,23 @@ class PublicProfile extends HTMLElement {
     if (selectedButton && selectedContent) {
       selectedButton.classList.add("active");
       selectedContent.classList.add("active");
+      
+      // Load game history data when switching to history tab
+      if (tabId === "history") {
+        this.loadGameHistory();
+      }
+    }
+  }
+  
+  async loadGameHistory() {
+    try {
+      const dashboardData = await this.fetchDashboardData();
+      if (dashboardData && dashboardData.game_history) {
+        this.renderGameHistory(dashboardData.game_history);
+      }
+    } catch (error) {
+      console.error("Error loading game history:", error);
+      this.showNotification("Failed to load game history", false);
     }
   }
 
@@ -623,33 +1198,70 @@ class PublicProfile extends HTMLElement {
 
   async handleFriendRequest() {
     if (this.friendshipStatus === "accepted" || this.friendshipStatus === "pending") return;
+    
+    // Don't friend yourself
+    if (this.isCurrentUser) {
+      this.showNotification("You cannot send a friend request to yourself", false);
+      return;
+    }
 
+    // If there's a received request, accept it
+    if (this.friendshipStatus === "received" && this.friendRequestId) {
+      await this.handleAcceptRequest(this.friendRequestId);
+      return;
+    }
+    
+    // Show loading state
+    const addFriendBtn = this.shadow.getElementById("addFriendBtn");
+    if (addFriendBtn) {
+      const originalText = addFriendBtn.innerHTML;
+      addFriendBtn.innerHTML = '<ion-icon name="hourglass-outline"></ion-icon> Sending...';
+      addFriendBtn.disabled = true;
+    }
+
+    // Otherwise, send a new friend request
     try {
-      const targetUser = await this.#api.fetchUserProfile(this.userId);
-      if (!targetUser) {
-        this.showNotification("User not found", false);
+      const token = localStorage.getItem("access_token");
+      if (!token) {
+        this.showNotification("You must be logged in to send friend requests", false);
         return;
       }
-      const result = await this.#api.sendFriendRequest(targetUser.id);
+
+      // Use the stored profileUserId instead of making another API call
+      if (!this.profileUserId) {
+        console.error("No profileUserId available for friend request");
+        this.showNotification("Cannot identify user for friend request", false);
+        return;
+      }
+      
+      console.log("Sending friend request to user ID:", this.profileUserId);
+      const result = await this.#api.sendFriendRequest(this.profileUserId);
       this.friendshipStatus = "pending";
       this.updateFriendButton();
       this.showNotification("Friend request sent successfully", true);
     } catch (error) {
+      console.error("Friend request error:", error);
+      
+      // Handle auth errors
       if (error.message.includes("401")) {
         try {
-          await this.#api.refreshToken();
-          const targetUser = await this.#api.fetchUserProfile(this.userId);
-          if (!targetUser) {
-            this.showNotification("User not found", false);
-            return;
+          await this.refreshToken();
+          
+          // Try again after token refresh
+          if (this.profileUserId) {
+            const result = await this.#api.sendFriendRequest(this.profileUserId);
+            this.friendshipStatus = "pending";
+            this.updateFriendButton();
+            this.showNotification("Friend request sent successfully", true);
           }
-          const result = await this.#api.sendFriendRequest(targetUser.id);
-          this.friendshipStatus = "pending";
-          this.updateFriendButton();
-          this.showNotification("Friend request sent successfully", true);
         } catch (refreshError) {
+          console.error("Token refresh failed:", refreshError);
           this.showNotification("Please log in to send friend requests", false);
-          navigateTo("/login");
+          if (window.app && app.state) {
+            app.state.currentPage = "/login";
+          } else {
+            window.location.href = "/login";
+          }
         }
       } else {
         this.showNotification("Failed to send friend request", false);
@@ -665,6 +1277,47 @@ class PublicProfile extends HTMLElement {
       this.showNotification("Friend request accepted", true);
     } catch (error) {
       this.showNotification("Failed to accept friend request", false);
+    }
+  }
+  
+  async handleRemoveFriend() {
+    console.log("Removing friend, user ID:", this.profileUserId);
+    try {
+      if (!this.profileUserId) {
+        console.error("No profileUserId available for friend removal");
+        this.showNotification("Cannot identify user for friend removal", false);
+        return;
+      }
+
+      // Show loading state
+      const removeBtn = this.shadow.getElementById("removeFriendBtn");
+      if (removeBtn) {
+        removeBtn.innerHTML = '<ion-icon name="hourglass-outline"></ion-icon> Removing...';
+        removeBtn.disabled = true;
+      }
+      
+      try {
+        // Call the API to remove the friend
+        await this.#api.removeFriend(this.profileUserId);
+        
+        // Update status and UI
+        this.friendshipStatus = "none";
+        this.updateFriendButton();
+        this.showNotification("Friend removed successfully", true);
+        
+        // Refresh the friends list if visible
+        if (this.activeTab === "friends") {
+          this.loadFriendsList();
+        }
+      } catch (error) {
+        console.error("Error removing friend:", error);
+        this.showNotification("Failed to remove friend", false);
+        this.updateFriendButton(); // Reset button state
+      }
+    } catch (error) {
+      console.error("Handle remove friend error:", error);
+      this.showNotification("An error occurred", false);
+      this.updateFriendButton(); // Reset button state
     }
   }
 
@@ -683,7 +1336,12 @@ class PublicProfile extends HTMLElement {
 
   async loadFriendsList() {
     try {
-      const friendsList = await this.#api.getFriendsList();
+      // If we're viewing someone else's profile, get their friends
+      // Otherwise get the current user's friends
+      const friendsList = this.isCurrentUser ? 
+        await this.#api.getFriendsList() : 
+        await this.#api.getFriendsList(this.profileUserId);
+      
       const friendsContainer = this.shadow.getElementById("friendsList");
       if (friendsContainer) {
         friendsContainer.innerHTML = "";
@@ -694,8 +1352,12 @@ class PublicProfile extends HTMLElement {
         friendsList.forEach(friend => {
           const friendCard = document.createElement("div");
           friendCard.className = "friend-card";
+          friendCard.dataset.userId = friend.id;
+          friendCard.addEventListener("click", () => {
+            window.location.href = `/users/${friend.username}`;
+          });
           friendCard.innerHTML = `
-            <img src="${friend.profile_picture || '/src/assets/images/default.jpg'}" 
+            <img src="${friend.profile_picture || '/media/profile_pics/default.png'}" 
                  alt="${friend.username}" 
                  class="friend-avatar">
             <div class="friend-info">

@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import User, FriendRequest, Friendship, Game, Message
+from .models import User, FriendRequest, Friendship, Game, Message, UserBlock
 
 class UserSerializer(serializers.ModelSerializer):
     win_rate = serializers.ReadOnlyField()
@@ -29,16 +29,22 @@ class PublicUserSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = User
-        fields = ['username', 'first_name', 'last_name', 'profile_picture', 'total_games', 'wins', 'losses', 'draws', 'win_rate']
+        fields = ['id', 'username', 'first_name', 'last_name', 'profile_picture', 'total_games', 'wins', 'losses', 'draws', 'win_rate']
 
 
 class FriendRequestSerializer(serializers.ModelSerializer):
     from_user = UserSerializer(read_only=True)
     to_user = UserSerializer(read_only=True)
+    to_user_id = serializers.IntegerField(write_only=True)
     
     class Meta:
         model = FriendRequest
-        fields = ['id', 'from_user', 'to_user', 'status', 'created_at']
+        fields = ['id', 'from_user', 'to_user', 'to_user_id', 'status', 'created_at']
+        
+    def create(self, validated_data):
+        to_user_id = validated_data.pop('to_user_id')
+        to_user = User.objects.get(id=to_user_id)
+        return FriendRequest.objects.create(to_user=to_user, **validated_data)
 
 
 class FriendshipSerializer(serializers.ModelSerializer):
@@ -65,3 +71,17 @@ class MessageSerializer(serializers.ModelSerializer):
     class Meta:
         model = Message
         fields = ['id', 'sender', 'recipient', 'content', 'timestamp', 'is_emoji']
+
+
+class UserBlockSerializer(serializers.ModelSerializer):
+    blocked_user = UserSerializer(read_only=True)
+    blocked_user_id = serializers.IntegerField(write_only=True)
+    
+    class Meta:
+        model = UserBlock
+        fields = ['id', 'blocked_user', 'blocked_user_id', 'created_at']
+        
+    def create(self, validated_data):
+        blocked_user_id = validated_data.pop('blocked_user_id')
+        blocked_user = User.objects.get(id=blocked_user_id)
+        return UserBlock.objects.create(blocked_user=blocked_user, **validated_data)

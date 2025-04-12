@@ -42,15 +42,27 @@ const routes = [
   {
     path: "/users/:username",
     view: async (params) => {
-      await import("../pages/profile.js");
-      return `<profile-page username="${params.username}"></profile-page>`;
+      try {
+        await import("../pages/profile.js");
+        console.log("Loading profile with username param:", params.username);
+        return `<profile-page username="${params.username}"></profile-page>`;
+      } catch (error) {
+        console.error("Error loading profile with username:", error);
+        return "<loading-progress></loading-progress>";
+      }
     },
   },
   {
     path: "/users",
     view: async () => {
-      await import("../pages/profile.js");
-      return "<profile-page></profile-page>"; // Loads current user profile
+      try {
+        await import("../pages/profile.js");
+        console.log("Loading current user profile");
+        return "<profile-page></profile-page>"; // Loads current user profile
+      } catch (error) {
+        console.error("Error loading user profile:", error);
+        return "<loading-progress></loading-progress>";
+      }
     },
   },
   {
@@ -74,8 +86,13 @@ const routes = [
             window.history.replaceState(null, null, `/users/${username}`);
             window.dispatchEvent(new CustomEvent("stateChanged", { detail: { value: `/users/${username}` } }));
           }, 100);
-          await import("../pages/profile.js");
-          return `<profile-page username="${username}"></profile-page>`;
+          try {
+            await import("../pages/profile.js");
+            return `<profile-page username="${username}"></profile-page>`;
+          } catch (moduleError) {
+            console.error("Error loading profile module:", moduleError);
+            return "<loading-progress></loading-progress>";
+          }
         } catch (error) {
           console.error("Error fetching user:", error);
           setTimeout(() => {
@@ -85,12 +102,31 @@ const routes = [
           return "<loading-progress></loading-progress>";
         }
       } else {
-        await import("../pages/profile.js");
-        return "<profile-page></profile-page>"; // Loads current user profile
+        try {
+          await import("../pages/profile.js");
+          return "<profile-page></profile-page>"; // Loads current user profile
+        } catch (error) {
+          console.error("Error loading profile:", error);
+          return "<loading-progress></loading-progress>";
+        }
       }
     },
   },
   { path: "/selectgamemode", view: async () => { await import("../pages/selectgamemode.js"); return "<select-game></select-game>"; } },
+  {
+    path: '/aigame',
+    view: async () => {
+      await import('../pages/aigame.js');
+      return '<aigame-page></aigame-page>';
+    }
+  },
+  {
+    path: '/localgame',
+    view: async () => {
+      await import('../pages/localgame.js');
+      return '<localgame-page></localgame-page>';
+    }
+  },
 ];
 
 export default routes;

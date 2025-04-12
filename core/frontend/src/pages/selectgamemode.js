@@ -16,18 +16,18 @@ template.innerHTML = /*html*/ `
                     </div>
                 </div>
             </div>
-            <div class="game-option " id="play-online">
+            <div class="game-option " id="play-online" data-role="localgame">
                 <div class="option-content">
                     <img class="option-image" src="https://i.ytimg.com/vi/ECdqrJFTLDM/maxresdefault.jpg" alt="Play online mode" loading="lazy">
                     <div class="option-controls">
-                        <h3>Play Online</h3>
+                        <h3>Play<i</h3>
                         <span class="action-btn">
                             <ion-icon name="people-outline"></ion-icon>
                         </span>
                     </div>
                 </div>
             </div>
-            <div class="game-option" id="play-ai">
+            <div class="game-option" id="play-ai" data-role="aigame">
                 <div class="option-content">
                     <img class="option-image" src="https://miro.medium.com/v2/resize:fit:1280/0*9UXP9CSoFZoFw3OD" alt="Play with AI mode" loading="lazy">
                     <div class="option-controls">
@@ -40,7 +40,7 @@ template.innerHTML = /*html*/ `
             </div>
         </main>
     </div>
-	<cloud-moving cloudCount="5"></cloud-moving> 
+	<cloud-moving cloudCount="10"></cloud-moving> 
 </div>`
 
 class SelectGame extends HTMLElement {
@@ -98,7 +98,9 @@ class SelectGame extends HTMLElement {
     // Add click and hover event listeners to each option
     gameOptions.forEach((option) => {
       option.addEventListener("click", (e) => {
-        this.handleOptionClick(e.currentTarget.id)
+        let data = e.currentTarget.getAttribute("data-role");
+        console.log(data);
+        app.state.currentPage = "/".concat(data);
       })
 
       // Add hover events for theme changes
@@ -136,6 +138,7 @@ class SelectGame extends HTMLElement {
 
     // Add active class to the clicked option
     const selectedOption = this.shadow.getElementById(optionId)
+    const elemntData = selectedOption.getAttribute("data-role")
 
     // Remove active class from all options first
     const allOptions = this.shadow.querySelectorAll(".game-option")
@@ -150,7 +153,8 @@ class SelectGame extends HTMLElement {
       bubbles: true,
       composed: true,
     })
-
+    // add loading animation
+    // app.state.currentPage = "/".concat(elemntData);
     this.dispatchEvent(event)
   }
 

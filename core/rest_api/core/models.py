@@ -66,12 +66,28 @@ class FriendRequest(models.Model):
 
 
 class Friendship(models.Model):
-    user = models.ForeignKey(User, related_name='friendship_user', on_delete=models.CASCADE)
-    friend = models.ForeignKey(User, related_name='friendship_friend', on_delete=models.CASCADE)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='friendships')
+    friend = models.ForeignKey(User, on_delete=models.CASCADE, related_name='friends_of')
     since = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         unique_together = ('user', 'friend')
+        
+    def __str__(self):
+        return f"{self.user.username} is friends with {self.friend.username}"
+
+
+class UserBlock(models.Model):
+    """Model for blocking users"""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='blocking')
+    blocked_user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='blocked_by')
+    created_at = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        unique_together = ('user', 'blocked_user')
+        
+    def __str__(self):
+        return f"{self.user.username} blocked {self.blocked_user.username}"
 
 
 class Game(models.Model):

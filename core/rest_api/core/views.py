@@ -27,8 +27,8 @@ from base64 import b64encode
 import requests
 from PIL import Image
 from django.core.files import File
-from .models import User, FriendRequest, Friendship, Game, Message
-from .serializers import UserSerializer, PublicUserSerializer, FriendRequestSerializer, FriendshipSerializer, GameSerializer, MessageSerializer
+from .models import User, FriendRequest, Friendship, Game, Message, UserBlock
+from .serializers import UserSerializer, PublicUserSerializer, FriendRequestSerializer, FriendshipSerializer, GameSerializer, MessageSerializer, UserBlockSerializer
 from urllib.parse import urlencode
 from rest_framework.filters import SearchFilter
 import time
@@ -332,8 +332,16 @@ class UserViewSet(viewsets.ModelViewSet):
         return [AllowAny()]
 
     def get_object(self):
-        if self.action in ['retrieve', 'update', 'partial_update', 'profile_picture', 'enable_2fa', 'verify_2fa']:
+        if self.action in ['update', 'partial_update', 'profile_picture', 'enable_2fa', 'verify_2fa']:
             return self.request.user
+        
+        if self.action == 'retrieve':
+            lookup_url_kwarg = self.lookup_url_kwarg or self.lookup_field
+            lookup_value = self.kwargs.get(lookup_url_kwarg)
+            
+            if lookup_value == 'me' or str(lookup_value) == str(self.request.user.id):
+                return self.request.user
+        
         return super().get_object()
 
     @action(detail=False, methods=['post'], url_path='profile-picture')
@@ -490,14 +498,33 @@ class PublicUserView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, id=None, username=None):
-        logger.info(f"Request: {request.path}, id={id}, username={username}, auth_user={request.user.username}")
+        logger.info(f"PUBLIC USER VIEW REQUEST: {request.path}, id={id}, username={username}, auth_user={request.user.username}")
+        logger.info(f"URL Kwargs: {request.resolver_match.kwargs if hasattr(request, 'resolver_match') else 'No resolver match'}")
         try:
             if id is not None:
                 logger.info(f"Fetching by id={id}")
                 user = User.objects.get(id=id)
             elif username is not None:
                 logger.info(f"Fetching by username={username}")
-                user = User.objects.get(username=username)
+                # First try exact match, then case-insensitive lookup
+                try:
+                    # Try exact match first
+                    user = User.objects.get(username=username)
+                    logger.info(f"Found user with exact username match: {username}")
+                except User.DoesNotExist:
+                    # Fall back to case-insensitive match
+                    logger.info(f"Exact match not found, trying case-insensitive lookup for: {username}")
+                    user = User.objects.filter(username__iexact=username).first()
+                    if not user:
+                        # Try username as partial match if still not found
+                        logger.info(f"Case-insensitive lookup failed, trying partial match for: {username}")
+                        user = User.objects.filter(username__icontains=username).first()
+                        if not user:
+                            logger.warning(f"User not found with any method: username={username}")
+                            return Response({'error': 'User not found'}, status=status.HTTP_404_NOT_FOUND)
+                        logger.info(f"Found user with partial username match: {user.username}")
+                    else:
+                        logger.info(f"Found user with case-insensitive match: {user.username}")
             else:
                 logger.warning("No id or username provided")
                 return Response({'error': 'ID or username required'}, status=status.HTTP_400_BAD_REQUEST)
@@ -517,84 +544,326 @@ class FriendRequestViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return Friendship.objects.filter(user=self.request.user)
+        return FriendRequest.objects.filter(
+            Q(from_user=self.request.user) | Q(to_user=self.request.user)
+        )
 
-    @action(detail=False, methods=['get'], url_path='status/(?P<user_id>[^/.]+)')
+    @action(detail=False, methods=['GET'], url_path='status/(?P<user_id>[^/.]+)')
     def check_status(self, request, user_id=None):
         try:
-            target_user = User.objects.get(id=user_id)
+            if user_id.isdigit():
+                target_user = User.objects.get(id=user_id)
+            else:
+                target_user = User.objects.get(username=user_id)
+                
+            is_blocked = UserBlock.objects.filter(
+                (Q(user=request.user) & Q(blocked_user=target_user)) |
+                (Q(user=target_user) & Q(blocked_user=request.user))
+            ).exists()
+            
+            if is_blocked:
+                return Response({
+                    'status': 'blocked',
+                    'message': 'User is blocked'
+                })
+
+            friendship = Friendship.objects.filter(
+                (Q(user=request.user) & Q(friend=target_user)) |
+                (Q(user=target_user) & Q(friend=request.user))
+            ).first()
+            
+            if friendship:
+                return Response({
+                    'status': 'accepted',
+                    'message': 'Already friends'
+                })
+                
+            sent_request = FriendRequest.objects.filter(
+                from_user=request.user,
+                to_user=target_user,
+                status='pending'
+            ).first()
+            
+            if sent_request:
+                return Response({
+                    'status': 'pending',
+                    'request_id': sent_request.id,
+                    'message': 'Friend request sent'
+                })
+                
+            received_request = FriendRequest.objects.filter(
+                from_user=target_user,
+                to_user=request.user,
+                status='pending'
+            ).first()
+            
+            if received_request:
+                return Response({
+                    'status': 'received',
+                    'request_id': received_request.id,
+                    'message': 'Friend request received'
+                })
+                
+            return Response({
+                'status': 'none',
+                'message': 'No friendship or requests'
+            })
+            
         except User.DoesNotExist:
             return Response({'error': 'User not found'}, status=status.HTTP_404_NOT_FOUND)
 
-        friendship_exists = Friendship.objects.filter(
-            (Q(user=request.user, friend=target_user) | Q(user=target_user, friend=request.user))
-        ).exists()
-        if friendship_exists:
-            return Response({'status': 'accepted'})
-
-        sent_request = FriendRequest.objects.filter(
-            from_user=request.user, to_user=target_user, status='pending'
-        ).first()
-        if sent_request:
-            return Response({'status': 'pending'})
-
-        received_request = FriendRequest.objects.filter(
-            from_user=target_user, to_user=request.user, status='pending'
-        ).first()
-        if received_request:
-            return Response({'status': 'received', 'request_id': received_request.id})
-
-        return Response({'status': 'none'})
-
     def perform_create(self, serializer):
+        to_user_id = serializer.validated_data.get('to_user_id')
+        
+        # Check if a request already exists
+        existing_request = FriendRequest.objects.filter(
+            from_user=self.request.user,
+            to_user_id=to_user_id
+        ).first()
+        
+        if existing_request:
+            # If request exists, don't create a new one
+            # We can't return a Response from perform_create, so we'll just not save a new one
+            return
+        
+        # Also ensure no duplicate exists before saving
+        FriendRequest.objects.filter(
+            from_user=self.request.user,
+            to_user_id=to_user_id
+        ).delete()
+        
         serializer.save(from_user=self.request.user)
+        
+    @action(detail=False, methods=['DELETE'], url_path='cancel/(?P<user_id>[^/.]+)')
+    def cancel_request(self, request, user_id=None):
+        try:
+            user = User.objects.get(id=user_id)
+        except User.DoesNotExist:
+            return Response({'error': 'User not found'}, status=status.HTTP_404_NOT_FOUND)
+            
+        try:
+            # Find the request from current user to target user and delete it
+            # Use delete() instead of first().delete() to ensure we clean up any duplicates
+            deleted_count = FriendRequest.objects.filter(
+                from_user=request.user,
+                to_user=user
+            ).delete()[0]
+            
+            if deleted_count > 0:
+                return Response({"detail": "Friend request cancelled"}, status=status.HTTP_200_OK)
+            else:
+                # Even if no requests were found, return 200 OK to avoid error on the frontend
+                return Response({"detail": "No friend request found"}, status=status.HTTP_200_OK)
+                
+        except Exception as e:
+            return Response(
+                {"detail": f"Error cancelling request: {str(e)}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
-    @action(detail=True, methods=['patch'], url_path='accept')
+    @action(detail=True, methods=['PATCH'], url_path='accept')
     def accept(self, request, pk=None):
-        friend_request = self.get_object()
-        if friend_request.to_user != request.user or friend_request.status != 'pending':
-            return Response({'error': 'Invalid request'}, status=status.HTTP_400_BAD_REQUEST)
-        friend_request.status = 'accepted'
-        friend_request.save()
-        Friendship.objects.create(user=friend_request.from_user, friend=friend_request.to_user)
-        return Response({'status': 'Friend request accepted'}, status=status.HTTP_200_OK)
+        try:
+            friend_request = self.get_object()
+            
+            if friend_request.to_user != request.user:
+                return Response({'error': 'You can only accept requests sent to you'}, 
+                                status=status.HTTP_403_FORBIDDEN)
+            
+            friend_request.status = 'accepted'
+            friend_request.save()
+            
+            Friendship.objects.create(user=friend_request.from_user, friend=friend_request.to_user)
+            Friendship.objects.create(user=friend_request.to_user, friend=friend_request.from_user)
+            
+            return Response({'message': 'Friend request accepted'}, status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
-    @action(detail=True, methods=['patch'], url_path='reject')
+    @action(detail=True, methods=['PATCH'], url_path='reject')
     def reject(self, request, pk=None):
         friend_request = self.get_object()
-        if friend_request.to_user != request.user or friend_request.status != 'pending':
-            return Response({'error': 'Invalid request'}, status=status.HTTP_400_BAD_REQUEST)
         friend_request.status = 'rejected'
         friend_request.save()
-        return Response({'status': 'Friend request rejected'}, status=status.HTTP_200_OK)
+        return Response({'message': 'Friend request rejected'}, status=status.HTTP_200_OK)
 
 
-class FriendshipViewSet(viewsets.ReadOnlyModelViewSet):
+class FriendshipViewSet(viewsets.ModelViewSet):
+    queryset = Friendship.objects.all()
     serializer_class = FriendshipSerializer
     permission_classes = [IsAuthenticated]
-
+    
     def get_queryset(self):
+        user_id = self.request.query_params.get('user_id', None)
+        if user_id:
+            try:
+                target_user = User.objects.get(id=user_id)
+                return Friendship.objects.filter(user=target_user)
+            except User.DoesNotExist:
+                return Friendship.objects.none()
         return Friendship.objects.filter(user=self.request.user)
+        
+    @action(detail=False, methods=['GET'], url_path='by-user/(?P<user_id>[^/.]+)')
+    def get_user_friends(self, request, user_id=None):
+        """Get friends list for a specific user by their ID"""
+        try:
+            target_user = User.objects.get(id=user_id)
+            friendships = Friendship.objects.filter(user=target_user)
+            serializer = self.get_serializer(friendships, many=True)
+            return Response(serializer.data)
+        except User.DoesNotExist:
+            return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
+    
+    @action(detail=False, methods=['DELETE'], url_path='remove/(?P<friend_id>[^/.]+)')
+    def remove_friend(self, request, friend_id=None):
+        """Remove a friend by deleting both friendship records"""
+        try:
+            # Find the friend user
+            friend = User.objects.get(id=friend_id)
+            
+            # Check both directions of the friendship
+            friendship1 = Friendship.objects.filter(user=request.user, friend=friend)
+            friendship2 = Friendship.objects.filter(user=friend, friend=request.user)
+            
+            if not friendship1.exists() and not friendship2.exists():
+                return Response({"error": "Friendship does not exist"}, status=status.HTTP_404_NOT_FOUND)
+            
+            # Delete both friendship records
+            if friendship1.exists():
+                friendship1.delete()
+            if friendship2.exists():
+                friendship2.delete()
+                
+            return Response({"message": "Friend removed successfully"}, status=status.HTTP_200_OK)
+        except User.DoesNotExist:
+            return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class UserBlockViewSet(viewsets.ModelViewSet):
+    serializer_class = UserBlockSerializer
+    permission_classes = [IsAuthenticated]
+    
+    def get_queryset(self):
+        return UserBlock.objects.filter(user=self.request.user)
+    
+    def perform_create(self, serializer):
+        # Check if we're trying to block ourselves
+        blocked_user_id = serializer.validated_data.get('blocked_user_id')
+        if blocked_user_id == self.request.user.id:
+            raise serializers.ValidationError("You cannot block yourself")
+            
+        # Delete any existing friendship when blocking
+        try:
+            blocked_user = User.objects.get(id=blocked_user_id)
+            
+            # Remove any existing friendship
+            Friendship.objects.filter(
+                (Q(user=self.request.user) & Q(friend=blocked_user)) |
+                (Q(user=blocked_user) & Q(friend=self.request.user))
+            ).delete()
+            
+            # Delete any pending friend requests
+            FriendRequest.objects.filter(
+                (Q(from_user=self.request.user) & Q(to_user=blocked_user)) |
+                (Q(from_user=blocked_user) & Q(to_user=self.request.user))
+            ).delete()
+            
+            serializer.save(user=self.request.user)
+        except User.DoesNotExist:
+            raise serializers.ValidationError("User not found")
+    
+    @action(detail=False, methods=['DELETE'], url_path='unblock/(?P<user_id>[^/.]+)')
+    def unblock_user(self, request, user_id=None):
+        """Unblock a previously blocked user"""
+        try:
+            blocked_user = User.objects.get(id=user_id)
+            block = UserBlock.objects.filter(user=request.user, blocked_user=blocked_user).first()
+            
+            if not block:
+                return Response({"error": "User is not blocked"}, status=status.HTTP_404_NOT_FOUND)
+                
+            block.delete()
+            return Response({"message": "User unblocked successfully"}, status=status.HTTP_200_OK)
+        except User.DoesNotExist:
+            return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class UserSearchView(APIView):
+    permission_classes = [IsAuthenticated]
+    
+    def get(self, request):
+        search_query = request.query_params.get('search', '')
+        if not search_query:
+            return Response([], status=status.HTTP_200_OK)
+        
+        logger.info(f"Searching for users with query: {search_query}")
+        
+        # Find users by case-insensitive username match
+        users = User.objects.filter(username__icontains=search_query)[:10]
+        
+        # Serialize and return the results
+        serializer = PublicUserSerializer(users, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
 
 class FriendshipStatusView(APIView):
+    permission_classes = [IsAuthenticated]
+    
     def get(self, request, user_id):
+        logger.info(f"FriendshipStatusView: checking status for user_id={user_id}")
         try:
-            target_user = User.objects.get(id=user_id)
+            # Check if user_id is numeric or a username
+            if user_id.isdigit():
+                logger.info(f"Looking up target user by ID: {user_id}")
+                target_user = User.objects.get(id=user_id)
+            else:
+                logger.info(f"Looking up target user by username: {user_id}")
+                # First try exact match, then case-insensitive
+                try:
+                    target_user = User.objects.get(username=user_id)
+                except User.DoesNotExist:
+                    target_user = User.objects.filter(username__iexact=user_id).first()
+                    if not target_user:
+                        logger.warning(f"User not found with username: {user_id}")
+                        return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
+            
+            logger.info(f"Found target user: {target_user.username} (ID: {target_user.id})")
+            
+            # Check for existing friendship
             friendship = Friendship.objects.filter(
                 (Q(user=request.user, friend=target_user) | Q(user=target_user, friend=request.user))
             ).first()
             if friendship:
+                logger.info(f"Friendship exists between {request.user.username} and {target_user.username}")
                 return Response({"status": "accepted"})
-            request_sent = FriendRequest.objects.filter(from_user=request.user, to_user=target_user).first()
-            request_received = FriendRequest.objects.filter(from_user=target_user, to_user=request.user).first()
+            
+            # Check for pending requests
+            request_sent = FriendRequest.objects.filter(
+                from_user=request.user, to_user=target_user, status='pending'
+            ).first()
+            request_received = FriendRequest.objects.filter(
+                from_user=target_user, to_user=request.user, status='pending'
+            ).first()
+            
             if request_sent:
+                logger.info(f"{request.user.username} has sent a pending request to {target_user.username}")
                 return Response({"status": "pending"})
             if request_received:
+                logger.info(f"{request.user.username} has received a pending request from {target_user.username}")
                 return Response({"status": "received", "request_id": request_received.id})
+            
+            logger.info(f"No friendship relationship exists between {request.user.username} and {target_user.username}")
             return Response({"status": "none"})
         except User.DoesNotExist:
+            logger.warning(f"User not found with ID: {user_id}")
             return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            logger.error(f"Error in FriendshipStatusView: {str(e)}")
+            return Response({"error": "Internal server error"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class GameViewSet(viewsets.ModelViewSet):
@@ -753,8 +1022,37 @@ class LeaderboardView(APIView):
 class DashboardView(APIView):
     permission_classes = [IsAuthenticated]
 
-    def get(self, request):
-        user = request.user
+    def get(self, request, user_id=None):
+        # If user_id is provided, fetch that user's dashboard
+        # Otherwise, fetch the current user's dashboard
+        if user_id:
+            try:
+                # Check if user_id is numeric or a username
+                if user_id.isdigit():
+                    logger.info(f"Looking up dashboard for numeric ID: {user_id}")
+                    user = User.objects.get(id=user_id)
+                else:
+                    logger.info(f"Looking up dashboard for username: {user_id}")
+                    # Try exact match first, then case-insensitive
+                    try:
+                        user = User.objects.get(username=user_id)
+                    except User.DoesNotExist:
+                        user = User.objects.filter(username__iexact=user_id).first()
+                        if not user:
+                            logger.warning(f"User not found with username: {user_id}")
+                            return Response({'error': 'User not found'}, status=status.HTTP_404_NOT_FOUND)
+                            
+                logger.info(f"Fetching dashboard for user: {user.username} (ID: {user.id})")
+            except User.DoesNotExist:
+                logger.warning(f"User not found with ID: {user_id}")
+                return Response({'error': 'User not found'}, status=status.HTTP_404_NOT_FOUND)
+            except Exception as e:
+                logger.error(f"Error in DashboardView: {str(e)}")
+                return Response({'error': 'Internal server error'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        else:
+            user = request.user
+            logger.info(f"Fetching dashboard for current user: {user.username}")
+        
         games = Game.objects.filter(players=user)
         data = {
             'total_games': user.total_games,
