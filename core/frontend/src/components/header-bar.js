@@ -24,9 +24,9 @@ template.innerHTML = /*html*/ `
                 <nav class="dropdown">
                     <div class="profile-avatar-container">
                         <div class="profile-avatar">
-                            <img src="/src/assets/images/default.jpg" alt="avatar" class="profileAvatarImage">
+                            <img onclick="app.state.currentPage = '/users'"  src="/src/assets/images/default.jpg" alt="avatar" class="profileAvatarImage">
                         </div>
-                        <span class="profile-name">Guest</span>
+                        <span class="profile-name" onclick="app.state.currentPage = '/users'" >Guest</span>
                     </div>
                     <ul class="dropdown-list">
                         <li class="dropdown-item">
@@ -45,7 +45,12 @@ template.innerHTML = /*html*/ `
                           </router-link>
                         </li>
                         <li class="dropdown-item">
-                          <logout-button></logout-button>
+                        <router-link to="/about">
+                          <span slot="title">About</span>
+                        </router-link>
+                      </li>
+                        <li class="dropdown-item">
+                          <button class="logout-button" id="logout-button">Logout <ion-icon name="log-out"></ion-icon> </button>
                         </li>
                     </ul>
                 </nav>
@@ -69,9 +74,42 @@ class Headerbar extends HTMLElement {
     this.searchEngine();
     this.keyBinding();
     await this.loadUserProfile(); // Load authenticated user's profile
+    this.shadow.querySelector(".profile-section").addEventListener("click", (e) => {
+      e.preventDefault();
+      const dropdown = this.shadow.querySelector(".dropdown");
+      if(dropdown.classList.contains("showDropdown")) {
+        dropdown.classList.remove("showDropdown");
+        dropdown.classList.add("hideDropdown");
+      } else {
+        dropdown.classList.remove("hideDropdown");
+        dropdown.classList.add("showDropdown");
+      }
+    });
+    this.shadow.querySelector("#logout-button").addEventListener("click", this.logout.bind(this));
   }
 
   disconnectedCallback() {}
+  // Logout function
+  logout(e) {
+    e.preventDefault();
+    console.log('Logging out...');
+    
+    // Clear all storage
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('refresh_token');
+    localStorage.clear();
+    sessionStorage.clear();
+    
+    // Clear any cookies
+    document.cookie.split(';').forEach(cookie => {
+      document.cookie = cookie.replace(/^ +/, '').replace(/=.*/, '=;expires=' + new Date().toUTCString() + ';path=/');
+    });
+    
+    console.log('All tokens cleared');
+    
+    // Redirect to login page using app state
+    app.state.currentPage = '/login';
+  }
 
   // Fetch and display the authenticated user's profile
   async loadUserProfile() {

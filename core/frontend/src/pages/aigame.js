@@ -3,7 +3,17 @@ let template = document.createElement("template");
 template.innerHTML = 
   /*html*/
 `<div class="game-container">
-<header-bar></header-bar>
+    <!-- Floating elements for background effect -->
+    <div class="floating-elements">
+      <div class="floating-element" style="--delay: 0s; --size: 28px; --top: 15%; --left: 8%; --seed: 1.2;"><i class="fas fa-gamepad"></i></div>
+      <div class="floating-element" style="--delay: 1.5s; --size: 22px; --top: 25%; --left: 85%; --seed: 0.8;"><i class="fas fa-robot"></i></div>
+      <div class="floating-element" style="--delay: 0.8s; --size: 24px; --top: 65%; --left: 92%; --seed: 1.5;"><i class="fas fa-table-tennis"></i></div>
+      <div class="floating-element" style="--delay: 2.2s; --size: 30px; --top: 80%; --left: 12%; --seed: 0.5;"><i class="fas fa-trophy"></i></div>
+      <div class="floating-element" style="--delay: 3s; --size: 20px; --top: 40%; --left: 50%; --seed: 1.8;"><i class="fas fa-chess-king"></i></div>
+    </div>
+    
+    <!-- Particles container -->
+    <div class="particles-container"></div>
     <div class="game-header">
       <div class="game-title-container">
         <h1 class="game-title" data-text="META PONG">META PONG</h1>
@@ -86,15 +96,19 @@ template.innerHTML =
   <div class="confetti-container"></div>
   <div class="victory-content">
     <div class="victory-flames"></div>
+    <div class="victory-spotlight"></div>
+    <div class="victory-particles"></div>
     <div class="trophy-container">
       <div class="trophy-glow"></div>
-      <div class="trophy-icon">
-        <i class="fas fa-trophy"></i>
+      <div class="trophy-rotate">
+        <div class="trophy-icon">
+          <i class="fas fa-trophy"></i>
+        </div>
       </div>
       <div class="victory-stars">
-        <i class="fas fa-star"></i>
-        <i class="fas fa-star"></i>
-        <i class="fas fa-star"></i>
+        <i class="fas fa-star star-1"></i>
+        <i class="fas fa-star star-2"></i>
+        <i class="fas fa-star star-3"></i>
       </div>
     </div>
     <h2 id="victory-title" class="victory-title" data-text="Victory!">Victory!</h2>
@@ -168,13 +182,16 @@ class AIGamePage extends HTMLElement {
     // Apply title animation
     this.setupTitleAnimation();
     
+    // Generate background particles
+    this.generateParticles();
+    
     // Setup confetti effect for victory screen
     this.setupConfetti();
   }
   
   setupTitleAnimation() {
     const titleStyle = document.createElement('style');
-    titleStyle.textContent = /* css*/`
+    titleStyle.textContent = `
       .game-title-container {
         position: relative;
         display: inline-block;
@@ -910,56 +927,49 @@ class AIGamePage extends HTMLElement {
   }
 
   setupConfetti() {
-    // This function will create the confetti animation for the victory screen
     const createConfetti = () => {
       const confettiContainer = this.shadow.querySelector('.confetti-container');
       if (!confettiContainer) return;
       
-      // Clear any existing confetti
       confettiContainer.innerHTML = '';
       
-      // Create 50 confetti pieces with different colors and animations
-      const colors = ['#ffcc00', '#ff9900', '#ffffff', '#ffff00', '#ffdd44'];
-      const totalConfetti = 50;
-      
-      for (let i = 0; i < totalConfetti; i++) {
+      // Create more confetti pieces with varied animations
+      for (let i = 0; i < 150; i++) {
         const confetti = document.createElement('div');
         confetti.className = 'confetti';
         
-        // Set random properties for each confetti piece
-        const color = colors[Math.floor(Math.random() * colors.length)];
-        const delay = Math.random() * 3; // Random delay up to 3 seconds
-        const duration = 2 + Math.random() * 2; // Random duration between 2-4 seconds
-        const left = Math.random() * 100; // Random horizontal position
-        const size = 5 + Math.random() * 10; // Random size between 5-15px
-        const rotation = Math.random() * 360; // Random rotation
+        // More varied positions
+        confetti.style.left = Math.random() * 100 + '%';
+        confetti.style.top = -Math.random() * 20 - 10 + '%';
         
-        // Apply styles
-        confetti.style.backgroundColor = color;
-        confetti.style.left = `${left}%`;
-        confetti.style.width = `${size}px`;
-        confetti.style.height = `${size}px`;
-        confetti.style.opacity = 0.6 + Math.random() * 0.4; // Random opacity
-        confetti.style.animationDelay = `${delay}s`;
-        confetti.style.animationDuration = `${duration}s`;
-        confetti.style.transform = `rotate(${rotation}deg)`;
+        // Varied animation properties
+        confetti.style.animationDelay = Math.random() * 5 + 's';
+        confetti.style.animationDuration = Math.random() * 3 + 3 + 's';
         
-        // Some confetti should have different shapes
-        if (i % 5 === 0) {
-          confetti.style.borderRadius = '0'; // Square
-        } else if (i % 5 === 1) {
-          confetti.style.borderRadius = '50%'; // Circle
-        } else if (i % 5 === 2) {
-          confetti.style.borderRadius = '0 50% 50% 50%'; // Default shape
-        } else if (i % 5 === 3) {
-          confetti.style.borderRadius = '50% 0 50% 50%'; // Different triangle
+        // Varied sizes
+        const size = Math.random() * 8 + 5;
+        confetti.style.width = size + 'px';
+        confetti.style.height = size + 'px';
+        
+        // More varied colors with brighter options
+        confetti.style.backgroundColor = this.getRandomBrightColor();
+        
+        // Varied shapes
+        if (Math.random() > 0.5) {
+          confetti.style.borderRadius = '50%';
+        } else if (Math.random() > 0.5) {
+          confetti.style.borderRadius = '0';
         } else {
-          confetti.style.borderRadius = '50% 50% 0 50%'; // Another triangle variation
+          confetti.style.borderRadius = '5px';
+          confetti.style.transform = `rotate(${Math.random() * 360}deg)`;
         }
         
         confettiContainer.appendChild(confetti);
       }
     };
+    
+    // Create spotlight and particle effects for the victory screen
+    this.setupVictoryEffects();
     
     // Function to trigger confetti when victory overlay is shown
     const victoryOverlay = this.shadow.getElementById('victory-overlay');
@@ -970,12 +980,16 @@ class AIGamePage extends HTMLElement {
           if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
             if (victoryOverlay.classList.contains('active')) {
               createConfetti();
+              this.playVictoryAnimation();
               
               // Refresh confetti every few seconds for continued effect
               const confettiInterval = setInterval(createConfetti, 4000);
               
               // Store the interval ID to clear it when needed
               this.confettiInterval = confettiInterval;
+              
+              // Play victory sound if available
+              this.playVictorySound();
             } else {
               // Clear the interval when the victory overlay is hidden
               if (this.confettiInterval) {
@@ -992,7 +1006,540 @@ class AIGamePage extends HTMLElement {
     }
   }
   
+  // Helper method to get bright colors for confetti
+  getRandomBrightColor() {
+    const brightColors = [
+      '#FF0000', '#FF5E00', '#FFBD00', '#FFE800', '#8FFF00', 
+      '#00FF41', '#00FFFF', '#008FFF', '#0033FF', '#4B00FF', 
+      '#8F00FF', '#FF00FF', '#FF0077', '#FF77FF', '#FFDD00'
+    ];
+    return brightColors[Math.floor(Math.random() * brightColors.length)];
+  }
+  
+  // Create advanced victory effects
+  setupVictoryEffects() {
+    // Add custom styles for the enhanced victory screen
+    const victoryStyle = document.createElement('style');
+    victoryStyle.textContent = `
+      /* Enhanced Victory Overlay Styles */
+      #victory-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: radial-gradient(circle at center, rgba(25, 25, 60, 0.9) 0%, rgba(15, 15, 40, 0.95) 100%);
+        z-index: 1000;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.5s ease, visibility 0.5s ease;
+        backdrop-filter: blur(6px);
+      }
+      
+      #victory-overlay.active {
+        opacity: 1;
+        visibility: visible;
+      }
+      
+      .confetti-container {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        pointer-events: none;
+      }
+      
+      .confetti {
+        position: absolute;
+        width: 10px;
+        height: 10px;
+        background-color: #f00;
+        opacity: 0.8;
+        animation: fall 4s linear forwards;
+      }
+      
+      @keyframes fall {
+        0% {
+          transform: translateY(-10%) rotate(0deg);
+          opacity: 0;
+        }
+        10% {
+          opacity: 1;
+        }
+        90% {
+          opacity: 1;
+        }
+        100% {
+          transform: translateY(100vh) rotate(720deg);
+          opacity: 0;
+        }
+      }
+      
+      .victory-content {
+        position: relative;
+        background: linear-gradient(135deg, rgba(40, 40, 80, 0.8), rgba(20, 20, 50, 0.9));
+        padding: 40px;
+        border-radius: 20px;
+        text-align: center;
+        max-width: 600px;
+        width: 90%;
+        box-shadow: 0 0 30px rgba(0, 0, 0, 0.6), 0 0 60px rgba(100, 100, 255, 0.2);
+        border: 1px solid rgba(100, 150, 255, 0.3);
+        overflow: hidden;
+        animation: appear 0.6s cubic-bezier(0.19, 1, 0.22, 1) forwards;
+        transform: scale(0.9);
+      }
+      
+      @keyframes appear {
+        0% {
+          transform: scale(0.9);
+          opacity: 0;
+        }
+        100% {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+      
+      .victory-spotlight {
+        position: absolute;
+        top: -50%;
+        left: -50%;
+        width: 200%;
+        height: 200%;
+        background: radial-gradient(circle at center, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 60%);
+        animation: rotate-spotlight 8s linear infinite;
+        pointer-events: none;
+        z-index: 0;
+      }
+      
+      @keyframes rotate-spotlight {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
+      
+      .victory-particles {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        z-index: 0;
+      }
+      
+      .victory-flames {
+        position: absolute;
+        bottom: -30px;
+        left: 0;
+        width: 100%;
+        height: 100px;
+        background: linear-gradient(to top, rgba(255, 120, 50, 0.8), rgba(255, 120, 50, 0) 80%);
+        filter: blur(20px);
+        animation: flicker 3s ease-in-out infinite alternate;
+        opacity: 0.7;
+        z-index: 0;
+      }
+      
+      @keyframes flicker {
+        0%, 100% { opacity: 0.7; height: 100px; }
+        50% { opacity: 0.5; height: 90px; }
+      }
+      
+      /* Trophy enhancements */
+      .trophy-container {
+        position: relative;
+        width: 100px;
+        height: 100px;
+        margin: 0 auto 20px;
+        perspective: 600px;
+      }
+      
+      .trophy-rotate {
+        width: 100%;
+        height: 100%;
+        animation: trophy-float 3s ease-in-out infinite, trophy-rotate 20s linear infinite;
+        transform-style: preserve-3d;
+      }
+      
+      @keyframes trophy-float {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-10px); }
+      }
+      
+      @keyframes trophy-rotate {
+        0% { transform: rotateY(0deg); }
+        100% { transform: rotateY(360deg); }
+      }
+      
+      .trophy-icon {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        color: gold;
+        font-size: 5em;
+        text-shadow: 0 0 20px rgba(255, 223, 0, 0.8);
+        animation: pulse 2s ease-in-out infinite;
+      }
+      
+      @keyframes pulse {
+        0%, 100% { transform: scale(1); filter: brightness(1); }
+        50% { transform: scale(1.05); filter: brightness(1.2); }
+      }
+      
+      .trophy-glow {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        top: 0;
+        left: 0;
+        background: radial-gradient(circle at center, rgba(255, 215, 0, 0.6) 0%, rgba(255, 215, 0, 0) 70%);
+        border-radius: 50%;
+        animation: glow-pulse 2s ease-in-out infinite alternate;
+        filter: blur(10px);
+      }
+      
+      @keyframes glow-pulse {
+        0% { transform: scale(0.9); opacity: 0.7; }
+        100% { transform: scale(1.1); opacity: 0.9; }
+      }
+      
+      .victory-stars {
+        position: absolute;
+        width: 200%;
+        height: 100%;
+        top: -30%;
+        left: -50%;
+        font-size: 1.5em;
+        color: gold;
+      }
+      
+      .victory-stars i {
+        position: absolute;
+        animation: twinkle 3s ease-in-out infinite;
+      }
+      
+      .star-1 {
+        top: 40%;
+        left: 30%;
+        animation-delay: 0s !important;
+      }
+      
+      .star-2 {
+        top: 20%;
+        left: 70%;
+        animation-delay: 0.4s !important;
+      }
+      
+      .star-3 {
+        top: 60%;
+        left: 60%;
+        animation-delay: 0.8s !important;
+      }
+      
+      @keyframes twinkle {
+        0%, 100% { transform: scale(1); opacity: 0.9; }
+        50% { transform: scale(1.4); opacity: 1; filter: drop-shadow(0 0 10px gold); }
+      }
+      
+      /* Title animations */
+      .victory-title {
+        position: relative;
+        font-size: 3em;
+        font-weight: 800;
+        margin: 0 0 10px;
+        color: #ffffff;
+        text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+        animation: text-glow 2s ease-in-out infinite alternate;
+        letter-spacing: 3px;
+      }
+      
+      .victory-title::before {
+        content: attr(data-text);
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0.8;
+        filter: blur(8px);
+        animation: text-blur 4s ease-in-out infinite alternate;
+        z-index: -1;
+      }
+      
+      @keyframes text-glow {
+        0% { text-shadow: 0 0 10px rgba(255, 255, 255, 0.5); }
+        100% { text-shadow: 0 0 20px rgba(100, 200, 255, 0.8), 0 0 30px rgba(100, 200, 255, 0.6); }
+      }
+      
+      @keyframes text-blur {
+        0% { filter: blur(8px); opacity: 0.8; }
+        100% { filter: blur(12px); opacity: 1; }
+      }
+      
+      /* Enhanced stats display */
+      .stat-container {
+        background: rgba(0, 20, 60, 0.4);
+        border-radius: 10px;
+        padding: 15px;
+        margin: 20px 0;
+        backdrop-filter: blur(4px);
+        border: 1px solid rgba(100, 150, 255, 0.2);
+        animation: fade-slide-up 0.6s ease-out forwards;
+        animation-delay: 0.3s;
+        opacity: 0;
+        transform: translateY(20px);
+      }
+      
+      @keyframes fade-slide-up {
+        0% { opacity: 0; transform: translateY(20px); }
+        100% { opacity: 1; transform: translateY(0); }
+      }
+      
+      .match-stats {
+        display: flex;
+        justify-content: space-around;
+      }
+      
+      .stat-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      
+      .stat-label {
+        color: rgba(200, 200, 255, 0.7);
+        font-size: 0.9em;
+        margin-bottom: 5px;
+      }
+      
+      .stat-value {
+        color: #ffffff;
+        font-size: 1.2em;
+        font-weight: 600;
+        text-shadow: 0 0 10px rgba(100, 200, 255, 0.6);
+      }
+      
+      /* Enhanced buttons */
+      .victory-buttons {
+        display: flex;
+        justify-content: center;
+        gap: 15px;
+        margin-top: 20px;
+        animation: fade-slide-up 0.6s ease-out forwards;
+        animation-delay: 0.5s;
+        opacity: 0;
+        transform: translateY(20px);
+      }
+      
+      .victory-button {
+        position: relative;
+        padding: 12px 24px;
+        border: none;
+        border-radius: 8px;
+        background: linear-gradient(135deg, rgba(30, 40, 80, 0.9), rgba(20, 25, 50, 0.9));
+        color: white;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        overflow: hidden;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+      }
+      
+      .victory-button::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+        transition: all 0.5s ease;
+      }
+      
+      .victory-button:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 7px 20px rgba(0, 0, 0, 0.4);
+      }
+      
+      .victory-button:hover::before {
+        left: 100%;
+      }
+      
+      .victory-button.primary-button {
+        background: linear-gradient(135deg, rgba(50, 100, 180, 0.9), rgba(30, 60, 120, 0.9));
+      }
+      
+      .victory-button i {
+        margin-right: 8px;
+      }
+      
+      .victory-score {
+        font-size: 2.5em;
+        font-weight: 700;
+        margin: 10px 0;
+        color: #ffffff;
+        text-shadow: 0 0 15px rgba(100, 200, 255, 0.7);
+        animation: score-appear 0.8s cubic-bezier(0.19, 1, 0.22, 1) forwards;
+        opacity: 0;
+        transform: scale(0.9);
+      }
+      
+      @keyframes score-appear {
+        0% { opacity: 0; transform: scale(0.9); }
+        70% { opacity: 1; transform: scale(1.1); }
+        100% { opacity: 1; transform: scale(1); }
+      }
+      
+      /* Victory message enhancements */
+      .victory-message {
+        font-size: 1.3em;
+        color: rgba(255, 255, 255, 0.9);
+        margin: 10px 0;
+        font-weight: 500;
+        letter-spacing: 1px;
+      }
+      
+      .victory-message i {
+        color: gold;
+        margin: 0 5px;
+        animation: bounce 1s ease infinite alternate;
+      }
+      
+      @keyframes bounce {
+        0% { transform: translateY(0); }
+        100% { transform: translateY(-5px); }
+      }
+    `;
+    this.shadow.appendChild(victoryStyle);
+  }
+  
+  // Play animations when victory screen shows
+  playVictoryAnimation() {
+    // Animate the victory title with a typing effect
+    const victoryTitle = this.shadow.getElementById('victory-title');
+    if (victoryTitle) {
+      victoryTitle.style.opacity = '0';
+      victoryTitle.style.transform = 'scale(0.8)';
+      
+      setTimeout(() => {
+        victoryTitle.style.transition = 'all 0.5s cubic-bezier(0.19, 1, 0.22, 1)';
+        victoryTitle.style.opacity = '1';
+        victoryTitle.style.transform = 'scale(1)';
+      }, 300);
+    }
+    
+    // Add particles to the victory screen
+    const particlesContainer = this.shadow.querySelector('.victory-particles');
+    if (particlesContainer) {
+      particlesContainer.innerHTML = '';
+      
+      // Create floating particles
+      for (let i = 0; i < 30; i++) {
+        const particle = document.createElement('div');
+        particle.style.position = 'absolute';
+        particle.style.width = `${Math.random() * 8 + 4}px`;
+        particle.style.height = particle.style.width;
+        particle.style.background = `rgba(${Math.floor(Math.random() * 155) + 100}, ${Math.floor(Math.random() * 155) + 100}, 255, ${Math.random() * 0.5 + 0.3})`;
+        particle.style.borderRadius = '50%';
+        particle.style.left = `${Math.random() * 100}%`;
+        particle.style.top = `${Math.random() * 100}%`;
+        particle.style.filter = 'blur(1px)';
+        particle.style.animation = `float ${Math.random() * 10 + 10}s linear infinite`;
+        particle.style.animationDelay = `${Math.random() * 10}s`;
+        particle.style.opacity = '0.7';
+        
+        const floatKeyframes = `
+          @keyframes float {
+            0% { transform: translate(0, 0); }
+            25% { transform: translate(${Math.random() * 30 - 15}px, ${Math.random() * 30 - 15}px); }
+            50% { transform: translate(${Math.random() * 30 - 15}px, ${Math.random() * 30 - 15}px); }
+            75% { transform: translate(${Math.random() * 30 - 15}px, ${Math.random() * 30 - 15}px); }
+            100% { transform: translate(0, 0); }
+          }
+        `;
+        
+        const styleSheet = document.createElement('style');
+        styleSheet.textContent = floatKeyframes;
+        document.head.appendChild(styleSheet);
+        
+        particlesContainer.appendChild(particle);
+      }
+    }
+  }
+  
+  // Add victory sound effect
+  playVictorySound() {
+    // Create an AudioContext
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      
+      const audioContext = new AudioContext();
+      
+      // Create a victory fanfare
+      this.playFanfare(audioContext);
+    } catch (e) {
+      console.log('Web Audio API is not supported in this browser');
+    }
+  }
+  
+  // Create a simple victory fanfare
+  playFanfare(audioContext) {
+    // Create oscillator for main notes
+    const oscillator = audioContext.createOscillator();
+    oscillator.type = 'triangle';
+    
+    // Create gain node for volume control
+    const gainNode = audioContext.createGain();
+    gainNode.gain.value = 0.3;
+    
+    // Connect nodes
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+    
+    // Get current time
+    const now = audioContext.currentTime;
+    
+    // Create a short fanfare sequence
+    const notes = [
+      { note: 'C5', time: 0, duration: 0.15 },
+      { note: 'E5', time: 0.15, duration: 0.15 },
+      { note: 'G5', time: 0.3, duration: 0.2 },
+      { note: 'C6', time: 0.5, duration: 0.5 }
+    ];
+    
+    // Define frequency map
+    const frequencyMap = {
+      'C5': 523.25,
+      'E5': 659.25,
+      'G5': 783.99,
+      'C6': 1046.50
+    };
+    
+    // Schedule the notes
+    notes.forEach(noteObj => {
+      oscillator.frequency.setValueAtTime(frequencyMap[noteObj.note], now + noteObj.time);
+      gainNode.gain.setValueAtTime(0.3, now + noteObj.time);
+      gainNode.gain.exponentialRampToValueAtTime(0.01, now + noteObj.time + noteObj.duration);
+    });
+    
+    // Start and stop the oscillator
+    oscillator.start(now);
+    oscillator.stop(now + 1.5);
+  }
+
   disconnectedCallback() {
+    console.log("AIGamePage disconnected - cleaning up resources");
+    
     // Clean up event listeners when the component is removed
     if (this.checkCanvasInterval) {
       clearInterval(this.checkCanvasInterval);
@@ -1004,17 +1551,94 @@ class AIGamePage extends HTMLElement {
       clearInterval(this.confettiInterval);
       this.confettiInterval = null;
     }
+    
+    // Properly clean up the game state and event listeners
+    if (typeof window.cleanupAIPongGame === 'function') {
+      window.cleanupAIPongGame();
+    }
+    
+    // Clean up global variables that might persist between sessions
+    window.gameCanvas = null;
+    window.gameContext = null;
+    window.player1ScoreElement = null;
+    window.player2ScoreElement = null;
+    window.startButton = null;
+    window.resetButton = null;
+    window.gameStatus = null;
+    window.victoryOverlay = null;
+    window.finalScore = null;
+    window.victoryMessage = null;
+    window.confettiContainer = null;
+    window.gameTime = null;
+    window.hitCount = null;
+    window.difficultyDisplay = null;
+    window.resetGame = null;
+    window.gameRunning = false;
+    window.gamePaused = false;
+    
+    // Remove event listeners from buttons to prevent memory leaks
+    const backButton = this.shadow.getElementById('backButton');
+    if (backButton) {
+      backButton.replaceWith(backButton.cloneNode(true));
+    }
+
+    const rematchButton = this.shadow.getElementById('rematch-button');
+    if (rematchButton) {
+      rematchButton.replaceWith(rematchButton.cloneNode(true));
+    }
+    
+    const backHomeButton = this.shadow.getElementById('back-home-button');
+    if (backHomeButton) {
+      backHomeButton.replaceWith(backHomeButton.cloneNode(true));
+    }
+    
+    // Remove any script tags created by this component
+    const scripts = document.querySelectorAll('script');
+    for (let i = scripts.length - 1; i >= 0; i--) {
+      const script = scripts[i];
+      if (script.textContent && script.textContent.includes('// Basic AI Pong Game Implementation')) {
+        script.remove();
+        console.log('Removed AI Pong game script');
+        break;
+      }
+    }
   }
 
   setupEventListeners() {
     // Back button navigation
     const backButton = this.shadow.getElementById('backButton');
     if (backButton) {
-      backButton.addEventListener('click', () => {
-        window.dispatchEvent(new CustomEvent('stateChanged', {
-          detail: { value: '/selectgamemode' }
-        }));
+      console.log("Setting up AI game Back button event listener");
+      backButton.addEventListener('click', (e) => {
+        console.log("AI game Back button clicked");
+        e.preventDefault();
+        
+        // Clean up game resources before navigating away
+        if (typeof window.cleanupAIPongGame === 'function') {
+          window.cleanupAIPongGame();
+        }
+        
+        // Force removal of the game scripts first
+        const scripts = document.querySelectorAll('script');
+        for (let i = scripts.length - 1; i >= 0; i--) {
+          const script = scripts[i];
+          if (script.textContent && script.textContent.includes('// Basic AI Pong Game Implementation')) {
+            script.remove();
+            console.log('Removed AI Pong game script');
+            break;
+          }
+        }
+        
+        // Use a small timeout to ensure cleanup is complete before navigation
+        setTimeout(() => {
+          console.log("Dispatching navigation event to /selectgamemode");
+          window.dispatchEvent(new CustomEvent('stateChanged', {
+            detail: { value: '/selectgamemode' }
+          }));
+        }, 50);
       });
+    } else {
+      console.error("AI game Back button element not found!");
     }
 
     // Victory overlay event listeners
@@ -1026,6 +1650,11 @@ class AIGamePage extends HTMLElement {
         const victoryOverlay = this.shadow.getElementById('victory-overlay');
         victoryOverlay.classList.remove('active');
         
+        // Clean up existing game state before resetting
+        if (typeof window.cleanupAIPongGame === 'function') {
+          window.cleanupAIPongGame();
+        }
+        
         // Important: Delay before resetting to avoid infinite recursion
         setTimeout(() => {
           if (typeof window.resetGame === 'function') {
@@ -1036,23 +1665,47 @@ class AIGamePage extends HTMLElement {
     }
     
     if (backHomeButton) {
-      backHomeButton.addEventListener('click', () => {
-        console.log('Back Home button clicked - redirecting to select game mode');
-        // Use both methods to ensure redirection works
-        window.dispatchEvent(new CustomEvent('stateChanged', {
-          detail: { value: '/selectgamemode' }
-        }));
+      backHomeButton.addEventListener('click', (e) => {
+        console.log("AI game Back Home button clicked");
+        e.preventDefault();
         
-        // Fallback method with timeout to ensure event has time to process
-        setTimeout(() => {
-          if (window.location.pathname !== '/selectgamemode') {
-            console.log('Fallback redirection to select game mode');
-            window.dispatchEvent(new CustomEvent('stateChanged', {
-              detail: { value: '/selectgamemode' }
-            }));
+        // Clean up game resources before navigating away
+        if (typeof window.cleanupAIPongGame === 'function') {
+          window.cleanupAIPongGame();
+        }
+        
+        // Force removal of the game scripts first
+        const scripts = document.querySelectorAll('script');
+        for (let i = scripts.length - 1; i >= 0; i--) {
+          const script = scripts[i];
+          if (script.textContent && script.textContent.includes('// Basic AI Pong Game Implementation')) {
+            script.remove();
+            console.log('Removed AI Pong game script');
+            break;
           }
-        }, 100);
+        }
+        
+        // Use a small timeout to ensure cleanup is complete
+        setTimeout(() => {
+          console.log("Dispatching navigation event to /selectgamemode");
+          window.dispatchEvent(new CustomEvent('stateChanged', {
+            detail: { value: '/selectgamemode' }
+          }));
+          
+          // Additional direct navigation backup method
+          try {
+            const router = document.querySelector('router-component');
+            if (router && typeof router.navigate === 'function') {
+              router.navigate('/selectgamemode');
+              console.log("Used direct router navigation");
+            }
+          } catch (err) {
+            console.error("Router backup navigation failed:", err);
+          }
+        }, 50);
       });
+    } else {
+      console.error("AI game Back Home button element not found!");
     }
   }
 
@@ -2078,7 +2731,7 @@ class AIGamePage extends HTMLElement {
     
     // Create an inline script with the AI Pong functionality
     const script = document.createElement('script');
-    script.textContent = /*javascript*/`
+    script.textContent = `
       // Basic AI Pong Game Implementation
       (function() {
         // Game variables
@@ -2094,6 +2747,9 @@ class AIGamePage extends HTMLElement {
         let gamePaused = false;
         let gameLoopId = null;
         let lastMouseY = 0; // Store the last valid mouse Y position
+        let scoringCooldown = false; // Add scoring cooldown flag
+        let eventListenersAttached = false; // Track if event listeners are attached
+        let gameTimeInterval = null;
         
         // AI difficulty settings
         let aiSpeed = 5; // Default medium difficulty
@@ -2104,6 +2760,53 @@ class AIGamePage extends HTMLElement {
         const PADDLE_WIDTH = 10;
         const BALL_RADIUS = 10;
         const WINNING_SCORE = 5;
+        
+        // Create dedicated function to clean up resources
+        window.cleanupAIPongGame = function() {
+          console.log('Cleaning up AI Pong game resources');
+          
+          // Cancel any active game loop
+          if (gameLoopId) {
+            cancelAnimationFrame(gameLoopId);
+            gameLoopId = null;
+          }
+          
+          // Clear game time tracker
+          if (gameTimeInterval) {
+            clearInterval(gameTimeInterval);
+            gameTimeInterval = null;
+          }
+          
+          // Reset game state
+          gameRunning = false;
+          gamePaused = false;
+          
+          // Remove event listeners if attached
+          if (eventListenersAttached) {
+            if (canvas) {
+              canvas.removeEventListener('mousemove', updatePlayerPosition);
+            }
+            document.removeEventListener('mousemove', documentMouseMove);
+            document.removeEventListener('keydown', handleKeyPress);
+            eventListenersAttached = false;
+          }
+          
+          // Remove button event listeners
+          if (window.startButton) {
+            window.startButton.removeEventListener('click', startGame);
+          }
+          
+          if (window.resetButton) {
+            window.resetButton.removeEventListener('click', resetGame);
+          }
+          
+          // Reset scores to prevent them from persisting
+          player1Score = 0;
+          player2Score = 0;
+          hitCount = 0;
+          
+          console.log('AI Pong game cleanup complete');
+        };
         
         // Initialize once DOM is loaded
         window.resetGame = function() {
@@ -2127,11 +2830,19 @@ class AIGamePage extends HTMLElement {
             }
           }
           
-          // Clear any existing game loop
+          // Clear any existing game loop first
           if (gameLoopId) {
             console.log('Cancelling existing game loop');
             cancelAnimationFrame(gameLoopId);
             gameLoopId = null;
+          }
+          
+          // Remove any existing event listeners to prevent duplicates
+          if (eventListenersAttached) {
+            canvas.removeEventListener('mousemove', updatePlayerPosition);
+            document.removeEventListener('mousemove', documentMouseMove);
+            document.removeEventListener('keydown', handleKeyPress);
+            eventListenersAttached = false;
           }
           
           // Make sure canvas has proper dimensions
@@ -2150,18 +2861,27 @@ class AIGamePage extends HTMLElement {
           player2Y = canvas.height / 2 - PADDLE_HEIGHT / 2;
           player1Score = 0;
           player2Score = 0;
+          hitCount = 0;
           gameRunning = false;
           gamePaused = false;
+          scoringCooldown = false;
           
-          // Remove any existing event listeners to prevent duplicates
-          canvas.removeEventListener('mousemove', updatePlayerPosition);
-          document.removeEventListener('mousemove', documentMouseMove);
-          document.removeEventListener('keydown', handleKeyPress);
+          // Add mouse move event listeners to both canvas and document if not already attached
+          if (!eventListenersAttached) {
+            canvas.addEventListener('mousemove', updatePlayerPosition);
+            document.addEventListener('mousemove', documentMouseMove);
+            document.addEventListener('keydown', handleKeyPress);
+            eventListenersAttached = true;
+          }
           
-          // Add mouse move event listeners to both canvas and document
-          canvas.addEventListener('mousemove', updatePlayerPosition);
-          document.addEventListener('mousemove', documentMouseMove);
-          document.addEventListener('keydown', handleKeyPress);
+          // Remove existing button listeners
+          if (window.startButton) {
+            window.startButton.removeEventListener('click', startGame);
+          }
+          
+          if (window.resetButton) {
+            window.resetButton.removeEventListener('click', resetGame);
+          }
           
           // Set up button event listeners
           if (window.startButton) {
@@ -2188,6 +2908,11 @@ class AIGamePage extends HTMLElement {
           // Display game instructions
           if (window.gameStatus) {
             window.gameStatus.textContent = "Press SPACE to start/pause";
+          }
+          
+          // Ensure victory overlay is hidden
+          if (window.victoryOverlay) {
+            window.victoryOverlay.classList.remove('active');
           }
         };
         
@@ -2340,16 +3065,46 @@ class AIGamePage extends HTMLElement {
         
         function startGame() {
           if (!gameRunning) {
-            console.log('Starting game loop');
+            // Start the game
             gameRunning = true;
             gamePaused = false;
+            
+            // Reset hit count at start of new game
+            hitCount = 0;
+            
+            // Start tracking game time
+            gameStartTime = Date.now();
+            if (gameTimeInterval) {
+              clearInterval(gameTimeInterval);
+            }
+            
+            gameTimeInterval = setInterval(() => {
+              if (gameRunning && !gamePaused) {
+                gameTimeElapsed = Math.floor((Date.now() - gameStartTime) / 1000);
+                const minutes = Math.floor(gameTimeElapsed / 60).toString().padStart(2, '0');
+                const seconds = (gameTimeElapsed % 60).toString().padStart(2, '0');
+                const timeString = \`\${minutes}:\${seconds}\`;
+                
+                // Update game time element in the victory overlay if it exists
+                if (window.gameTime) {
+                  window.gameTime.textContent = timeString;
+                }
+              }
+            }, 1000);
+            
+            // Update the game status to "playing"
             if (window.gameStatus) {
               window.gameStatus.textContent = "Game Running - Press SPACE or P to pause";
             }
+            
             gameLoop();
           } else if (gamePaused) {
-            // If game is paused, resume it
-            togglePause();
+            // Resume the game
+            gamePaused = false;
+            if (window.gameStatus) {
+              window.gameStatus.textContent = "Game Resumed - Press SPACE or P to pause";
+            }
+            gameLoop();
           }
         }
         
@@ -2439,74 +3194,151 @@ class AIGamePage extends HTMLElement {
         }
         
         function moveBall() {
+          // Update ball position
           ballX += ballSpeedX;
           ballY += ballSpeedY;
           
-          // Top and bottom wall collision
+          // Check for collisions with walls
           if (ballY < BALL_RADIUS || ballY > canvas.height - BALL_RADIUS) {
             ballSpeedY = -ballSpeedY;
           }
           
-          // Left paddle collision (player)
-          if (ballX < 30 && ballY > player1Y && ballY < player1Y + PADDLE_HEIGHT) {
-            ballSpeedX = -ballSpeedX * 1.1; // Speed up slightly
+          // Check for collisions with paddles
+          // Player's paddle (left)
+          if (ballSpeedX < 0 && ballX <= 30 + PADDLE_WIDTH && ballX >= 30 && 
+              ballY > player1Y && ballY < player1Y + PADDLE_HEIGHT) {
             
-            // Adjust angle based on where ball hits paddle
-            const deltaY = ballY - (player1Y + PADDLE_HEIGHT / 2);
-            ballSpeedY = deltaY * 0.2;
+            // Ball has hit the player's paddle
+            ballSpeedX = -ballSpeedX;
             
-            // Increment hit counter
+            // Increase hit count for statistics
             hitCount++;
+            
+            // Adjust the angle based on where the ball hit the paddle
+            const paddleCenter = player1Y + PADDLE_HEIGHT / 2;
+            const hitPosition = ballY - paddleCenter;
+            ballSpeedY = hitPosition * 0.2;
           }
           
-          // Right paddle collision (AI)
-          if (ballX > canvas.width - 30 && ballY > player2Y && ballY < player2Y + PADDLE_HEIGHT) {
-            ballSpeedX = -ballSpeedX * 1.1; // Speed up slightly
+          // AI's paddle (right)
+          if (ballSpeedX > 0 && ballX >= canvas.width - 30 - PADDLE_WIDTH && ballX <= canvas.width - 30 && 
+              ballY > player2Y && ballY < player2Y + PADDLE_HEIGHT) {
             
-            // Adjust angle based on where ball hits paddle
-            const deltaY = ballY - (player2Y + PADDLE_HEIGHT / 2);
-            ballSpeedY = deltaY * 0.2;
+            // Ball has hit the AI's paddle
+            ballSpeedX = -ballSpeedX;
             
-            // Increment hit counter
+            // Increase hit count for statistics
             hitCount++;
+            
+            // Adjust the angle based on where the ball hit the paddle
+            const paddleCenter = player2Y + PADDLE_HEIGHT / 2;
+            const hitPosition = ballY - paddleCenter;
+            ballSpeedY = hitPosition * 0.2;
           }
           
-          // Score points - ball goes past paddles
-          if (ballX < -BALL_RADIUS) {
-            // AI scores
-            player2Score++;
-            console.log("AI scores! Score is now", player1Score, "-", player2Score);
-            updateScoreDisplay('ai');
-            checkWinner();
-            resetBall();
+          // Check if the ball is out of bounds (score)
+          if (!scoringCooldown) {
+            // Ball went past left edge (Player 2/AI scores)
+            if (ballX < 0) {
+              console.log("AI scored!");
+              scoringCooldown = true;
+              updateScore('player2');
+            }
+            
+            // Ball went past right edge (Player 1 scores)
+            if (ballX > canvas.width) {
+              console.log("Player scored!");
+              scoringCooldown = true;
+              updateScore('player1');
+            }
           }
-          
-          if (ballX > canvas.width + BALL_RADIUS) {
-            // Player scores
+        }
+        
+        function updateScore(player) {
+          // Update the appropriate score
+          if (player === 'player1') {
             player1Score++;
-            console.log("Player scores! Score is now", player1Score, "-", player2Score);
-            updateScoreDisplay('player');
-            checkWinner();
-            resetBall();
+            console.log("Player 1 scores! Current score:", player1Score, "-", player2Score);
+            updateScoreDisplay('player1');
+          } else {
+            player2Score++;
+            console.log("Player 2 (AI) scores! Current score:", player1Score, "-", player2Score);
+            updateScoreDisplay('player2');
           }
+          
+          // Reset ball position
+          resetBall();
+          
+          // Check for a winner
+          checkWinner();
         }
         
         function resetBall() {
+          // Reset ball to center
           ballX = canvas.width / 2;
           ballY = canvas.height / 2;
-          ballSpeedX = 5 * (Math.random() > 0.5 ? 1 : -1);
-          ballSpeedY = 5 * (Math.random() > 0.5 ? 1 : -1);
+          
+          // Randomize the ball direction
+          ballSpeedX = (Math.random() > 0.5 ? 5 : -5);
+          ballSpeedY = (Math.random() > 0.5 ? 3 : -3);
+          
+          // Add a slight delay before the ball starts moving
+          ballSpeedX = 0;
+          ballSpeedY = 0;
+          
+          setTimeout(() => {
+            if (gameRunning && !gamePaused) {
+              ballSpeedX = (Math.random() > 0.5 ? 5 : -5);
+              ballSpeedY = (Math.random() > 0.5 ? 3 : -3);
+              scoringCooldown = false;
+            }
+          }, 1000);
+        }
+        
+        function updateScoreDisplay(scorer) {
+          // Update player 1 score
+          if (window.player1ScoreElement) {
+            window.player1ScoreElement.textContent = player1Score;
+            if (scorer === 'player1') {
+              // Add animation class if player 1 scored
+              window.player1ScoreElement.classList.remove('score-animation');
+              void window.player1ScoreElement.offsetWidth; // Trigger reflow
+              window.player1ScoreElement.classList.add('score-animation');
+            }
+          }
+          
+          // Update player 2/AI score
+          if (window.player2ScoreElement) {
+            window.player2ScoreElement.textContent = player2Score;
+            if (scorer === 'player2') {
+              // Add animation class if player 2/AI scored
+              window.player2ScoreElement.classList.remove('score-animation');
+              void window.player2ScoreElement.offsetWidth; // Trigger reflow
+              window.player2ScoreElement.classList.add('score-animation');
+            }
+          }
         }
         
         function checkWinner() {
-          if (player1Score === WINNING_SCORE || player2Score === WINNING_SCORE) {
-            // Stop the game completely
+          // Log current scores for debugging
+          console.log("Checking winner - scores:", player1Score, player2Score, "Winning score:", WINNING_SCORE);
+          
+          if (player1Score >= WINNING_SCORE || player2Score >= WINNING_SCORE) {
+            console.log("Game over! Showing victory screen.");
+            
+            // Game is over
             gameRunning = false;
             
-            // Ensure animation loop is canceled
+            // Cancel any active game loop
             if (gameLoopId) {
               cancelAnimationFrame(gameLoopId);
               gameLoopId = null;
+            }
+            
+            // Stop game time tracking
+            if (gameTimeInterval) {
+              clearInterval(gameTimeInterval);
+              gameTimeInterval = null;
             }
             
             // Update game status
@@ -2514,114 +3346,65 @@ class AIGamePage extends HTMLElement {
               window.gameStatus.textContent = "Game Over - Rematch or return home";
             }
             
-            // Show victory screen
-            if (window.victoryOverlay) {
-              window.victoryOverlay.classList.add('active');
+            // Make sure the victory overlay exists
+            if (!window.victoryOverlay) {
+              console.error("Victory overlay element not found!");
+              return;
+            }
+            
+            console.log("Showing victory overlay");
+            
+            // Show victory screen with enhanced animations and effects
+            // Determine the winner and update title
+            const playerWon = player1Score > player2Score;
+            console.log("Player won:", playerWon);
+            
+            if (window.victoryTitle) {
+              window.victoryTitle.textContent = playerWon ? "Victory!" : "Defeat!";
+              window.victoryTitle.setAttribute('data-text', playerWon ? "Victory!" : "Defeat!");
               
-              if (window.finalScore) {
-                window.finalScore.textContent = player1Score + " - " + player2Score;
-              }
-              
-              // Calculate final game time
-              gameTimeElapsed = Math.floor((Date.now() - gameStartTime) / 1000);
-              const minutes = Math.floor(gameTimeElapsed / 60);
-              const seconds = gameTimeElapsed % 60;
-              const formattedTime = minutes.toString().padStart(2, '0') + ':' + seconds.toString().padStart(2, '0');
-              
-              // Update statistics
-              if (window.gameTimeElement) {
-                window.gameTimeElement.textContent = formattedTime;
-              }
-              
-              if (window.hitCountElement) {
-                window.hitCountElement.textContent = hitCount.toString();
-              }
-              
-              // Update title, message, and styling based on who won
-              if (window.victoryTitle && window.victoryMessage && window.victoryContent) {
-                const victoryContent = window.victoryContent;
-                
-                if (player1Score === WINNING_SCORE) {
-                  // Player won - use victory styling
-                  window.victoryTitle.textContent = "VICTORY!";
-                  window.victoryTitle.setAttribute('data-text', 'VICTORY!');
-                  window.victoryMessage.innerHTML = "<i class='fas fa-medal'></i> Congratulations! <i class='fas fa-medal'></i>";
-                  
-                  // Apply victory effects to the whole UI
-                  document.body.classList.add('victory-active');
-                  
-                  // Add stars to the trophy container
-                  const trophyContainer = victoryContent.querySelector('.trophy-container');
-                  if (trophyContainer && !trophyContainer.querySelector('.victory-stars')) {
-                    const stars = document.createElement('div');
-                    stars.className = 'victory-stars';
-                    stars.innerHTML = '<i class="fas fa-star"></i> <i class="fas fa-star"></i> <i class="fas fa-star"></i>';
-                    trophyContainer.appendChild(stars);
-                  }
-                  
-                  // Add confetti animation
-                  const confettiContainer = victoryContent.parentNode.querySelector('.confetti-container');
-                  if (confettiContainer) {
-                    confettiContainer.innerHTML = '';
-                    for (let i = 0; i < 50; i++) {
-                      const confetti = document.createElement('div');
-                      confetti.className = 'confetti';
-                      confetti.style.left = Math.random() * 100 + '%';
-                      confetti.style.animationDelay = Math.random() * 3 + 's';
-                      confetti.style.backgroundColor = ['#ffcc00', '#ff9900', '#ffffff', '#ffff00'][Math.floor(Math.random() * 4)];
-                      confettiContainer.appendChild(confetti);
-                    }
-                  }
-                  
-                  // Reset any game over styles
-                  window.victoryTitle.classList.remove('game-over-title');
-                  window.victoryMessage.classList.remove('game-over-message');
-                  victoryContent.classList.remove('game-over-content');
-                } else {
-                  // AI won - use game over styling
-                  window.victoryTitle.textContent = "GAME OVER";
-                  window.victoryTitle.setAttribute('data-text', 'GAME OVER');
-                  window.victoryMessage.innerHTML = "<i class='fas fa-robot'></i> The AI has defeated you! <i class='fas fa-skull'></i>";
-                  
-                  // Apply game over styles
-                  window.victoryTitle.classList.add('game-over-title');
-                  window.victoryMessage.classList.add('game-over-message');
-                  victoryContent.classList.add('game-over-content');
-                  
-                  // Add flames for game over screen
-                  const flames = victoryContent.querySelector('.game-over-flames');
-                  if (flames) {
-                    flames.style.display = 'block';
-                  }
-                  
-                  // Add floating skulls
-                  const skull = document.createElement('div');
-                  skull.className = 'game-over-skull';
-                  skull.innerHTML = '<i class="fas fa-skull-crossbones"></i>';
-                  victoryContent.appendChild(skull);
-                  
-                  // Apply game over filter to the main game elements
-                  document.body.classList.add('game-over-active');
-                  
-                  // Update difficulty display in stats
-                  if (window.difficultyDisplay) {
-                    const currentDiff = window.currentDifficulty ? window.currentDifficulty.textContent : 'Medium';
-                    window.difficultyDisplay.textContent = currentDiff;
-                  }
-                }
-              }
-              
-              // Add confetti only if player wins
-              if (window.confettiContainer) {
-                // Clear any existing confetti
-                window.confettiContainer.innerHTML = '';
-                
-                // Only show confetti if player won
-                if (player1Score === WINNING_SCORE) {
-                  createConfetti();
-                }
+              if (!playerWon) {
+                // If AI won, change the title color
+                window.victoryTitle.style.color = "#ff7777";
+                window.victoryTitle.style.textShadow = "0 0 15px rgba(255, 50, 50, 0.7)";
               }
             }
+            
+            // Update the victory message
+            if (window.victoryMessage) {
+              if (playerWon) {
+                window.victoryMessage.innerHTML = \`Congratulations! <i class="fas fa-medal"></i> <i class="fas fa-star"></i>\`;
+              } else {
+                window.victoryMessage.innerHTML = \`Better luck next time! <i class="fas fa-sync"></i>\`;
+              }
+            }
+            
+            // Update the final score
+            if (window.finalScore) {
+              window.finalScore.textContent = \`\${player1Score} - \${player2Score}\`;
+              window.finalScore.classList.add(playerWon ? 'player-won' : 'player-lost');
+            }
+            
+            // Update the difficulty display
+            if (window.difficultyDisplay) {
+              window.difficultyDisplay.textContent = currentDifficulty.charAt(0).toUpperCase() + currentDifficulty.slice(1);
+            }
+            
+            // Update the hit count
+            if (window.hitCount) {
+              window.hitCount.textContent = hitCount;
+            }
+            
+            // Update the game time
+            if (window.gameTime) {
+              const minutes = Math.floor(gameTimeElapsed / 60).toString().padStart(2, '0');
+              const seconds = (gameTimeElapsed % 60).toString().padStart(2, '0');
+              window.gameTime.textContent = \`\${minutes}:\${seconds}\`;
+            }
+            
+            // Show the victory overlay with animation
+            window.victoryOverlay.classList.add('active');
+            console.log("Victory overlay class added:", window.victoryOverlay.className);
           }
         }
         
@@ -2844,72 +3627,59 @@ class AIGamePage extends HTMLElement {
     }, 1000);
   }
   
+  generateParticles() {
+    const particlesContainer = this.shadow.querySelector('.particles-container');
+    if (!particlesContainer) return;
+    
+    // Create a random number of particles between 20-40
+    const particleCount = Math.floor(Math.random() * 20) + 20;
+    
+    for (let i = 0; i < particleCount; i++) {
+      // Create a particle element
+      const particle = document.createElement('div');
+      particle.classList.add('particle');
+      
+      // Randomize size (2-6px)
+      const size = Math.floor(Math.random() * 4) + 2;
+      particle.style.width = `${size}px`;
+      particle.style.height = `${size}px`;
+      
+      // Randomize position
+      const xPos = Math.random() * 100;
+      const yPos = Math.random() * 100;
+      particle.style.left = `${xPos}%`;
+      particle.style.top = `${yPos}%`;
+      
+      // Randomize animation duration and delay
+      const duration = Math.random() * 10 + 5; // 5-15s
+      const delay = Math.random() * 5;
+      particle.style.animationDuration = `${duration}s`;
+      particle.style.animationDelay = `${delay}s`;
+      
+      // Add particle to container
+      particlesContainer.appendChild(particle);
+    }
+  }
+
   setupGameElements() {
     const component = this;
     
     // Expose shadow DOM elements to global scope for the game script to access
-    window.gameStatus = component.shadow.getElementById('game-status');
     window.player1ScoreElement = component.shadow.getElementById('player1-score');
     window.player2ScoreElement = component.shadow.getElementById('player2-score');
     window.startButton = component.shadow.getElementById('startButton');
     window.resetButton = component.shadow.getElementById('resetButton');
+    window.gameStatus = component.shadow.getElementById('game-status');
     window.victoryOverlay = component.shadow.getElementById('victory-overlay');
     window.finalScore = component.shadow.getElementById('final-score');
-    window.victoryTitle = component.shadow.getElementById('victory-title');
     window.victoryMessage = component.shadow.querySelector('.victory-message');
-    window.victoryContent = component.shadow.querySelector('.victory-content');
-    window.gameTimeElement = component.shadow.getElementById('game-time');
-    window.hitCountElement = component.shadow.getElementById('hit-count');
     window.confettiContainer = component.shadow.querySelector('.confetti-container');
-    window.currentDifficulty = component.shadow.getElementById('current-difficulty');
-    window.settingsIcon = component.shadow.getElementById('settings-icon');
-    window.difficultyPanel = component.shadow.getElementById('difficulty-panel');
-    window.easyBtn = component.shadow.getElementById('easy-btn');
-    window.mediumBtn = component.shadow.getElementById('medium-btn');
-    window.hardBtn = component.shadow.getElementById('hard-btn');
-    window.victoryStars = component.shadow.querySelector('.victory-stars');
-    window.trophyIcon = component.shadow.querySelector('.trophy-icon');
-    window.trophyGlow = component.shadow.querySelector('.trophy-glow');
+    window.gameTime = component.shadow.getElementById('game-time');
+    window.hitCount = component.shadow.getElementById('hit-count');
+    window.difficultyDisplay = component.shadow.getElementById('difficulty-display');
+    window.victoryTitle = component.shadow.getElementById('victory-title');
     
-    // Set up victory overlay buttons
-    const rematchButton = component.shadow.getElementById('rematch-button');
-    if (rematchButton) {
-      rematchButton.addEventListener('click', () => {
-        // Close victory overlay
-        if (window.victoryOverlay) {
-          window.victoryOverlay.classList.remove('active');
-        }
-        
-        // Reset and start game after a short delay to prevent infinite recursion
-        setTimeout(() => {
-          if (typeof window.resetGame === 'function') {
-            window.resetGame();
-            setTimeout(() => {
-              if (typeof window.startGame === 'function') {
-                window.startGame();
-              }
-            }, 100);
-          }
-        }, 100);
-      });
-    }
-    
-    const backHomeButton = component.shadow.getElementById('back-home-button');
-    if (backHomeButton) {
-      // Remove any existing event listeners first to avoid duplicates
-      backHomeButton.replaceWith(backHomeButton.cloneNode(true));
-      
-      // Get the fresh reference after replacement
-      const freshBackHomeButton = component.shadow.getElementById('back-home-button');
-      
-      freshBackHomeButton.addEventListener('click', () => {
-        console.log('Back Home button clicked - redirecting to select game mode');
-        // Use the correct stateChanged event for router navigation
-        window.dispatchEvent(new CustomEvent('stateChanged', {
-          detail: { value: '/selectgamemode' }
-        }));
-      });
-    }
+    console.log("Game elements set up. Victory overlay:", window.victoryOverlay ? "Found" : "Not found");
   }
 
 }

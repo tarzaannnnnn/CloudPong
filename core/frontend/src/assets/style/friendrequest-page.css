@@ -67,13 +67,13 @@
   .request-container {
     width: 100%;
     margin: 0 auto;
-    background-color: var(--request-section-bg);
+    
     border-radius: 2rem;
     border: 1px dashed var(--request-border);
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
     overflow: hidden;
     flex: 1;
-    background-color: var(--secondary-blue);
+    background-image: linear-gradient(45deg, var(--primary-blue), #2E4549);
     backdrop-filter: blur(20px);
   }
   
@@ -141,19 +141,19 @@
     display: flex;
     flex-direction: column;
     gap: 5px;
+    color: var(--white);
   }
   
   .user-name {
     font-size: 25px;
     font-weight: bold;
-    color: var(--primary-blue);
     cursor: pointer;
     margin: 0;
   }
   
   .request-time {
     font-size: 14px;
-    color: var(--request-label);
+    color: var(--primary-success);
     margin: 0;
   }
   
