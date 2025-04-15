@@ -12,35 +12,28 @@ logger = logging.getLogger(__name__)
 class ChatConsumer(AsyncWebsocketConsumer):
     async def connect(self):
         try:
-            # Get the room name from the URL route
             self.room_name = self.scope['url_route']['kwargs']['room_name']
             self.room_group_name = f'chat_{self.room_name}'
             
             logger.info(f"WebSocket connection attempt to room: {self.room_name}")
             
-            # Get token from query string
             query_string = self.scope.get('query_string', b'').decode('utf-8')
             query_params = dict(urllib.parse.parse_qsl(query_string))
             token = query_params.get("token", "")
             
             if token:
                 try:
-                    # Decode and validate the token
                     decoded_token = AccessToken(token)
                     user_id = decoded_token['user_id']
                     
-                    # Store user ID in scope for later use
                     self.scope['user_id'] = user_id
                     self.user_id = user_id
                     
-                    # Add to group and accept connection
                     await self.channel_layer.group_add(self.room_group_name, self.channel_name)
                     await self.accept()
                     
-                    # Log successful connection
                     logger.info(f"WebSocket connection accepted for user {user_id} in room {self.room_name}")
                     
-                    # Try to get user info for the welcome message
                     try:
                         user = await self.get_user_by_id(user_id)
                         username = user.username if user else 'Unknown'
@@ -48,7 +41,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
                         logger.error(f"Error getting user info: {str(user_error)}")
                         username = 'Unknown'
                     
-                    # Send a welcome message to confirm connection
                     await self.send(text_data=json.dumps({
                         'message': 'Connected to chat server',
                         'status': 'connected',
@@ -87,7 +79,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
                 }))
                 return
                 
-            # Get sender ID from the authenticated user or from message data
             sender_id = getattr(self, 'user_id', None) or data.get('sender_id')
             if not sender_id:
                 logger.error("No sender ID available")
@@ -97,7 +88,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
                 }))
                 return
                 
-            # Get recipient ID from message data
             recipient_id = data.get('recipient_id')
             if not recipient_id:
                 logger.error(f"No recipient_id provided in message data")
@@ -110,10 +100,8 @@ class ChatConsumer(AsyncWebsocketConsumer):
                 }))
                 return
             
-            # Additional logging to track message flow
             logger.info(f"Processing message in room {self.room_name} from {sender_id} to {recipient_id}")
             
-            # Save message to database
             try:
                 message_obj = await database_sync_to_async(Message.objects.create)(
                     sender_id=sender_id,
@@ -122,17 +110,14 @@ class ChatConsumer(AsyncWebsocketConsumer):
                     is_emoji=data.get('is_emoji', False)
                 )
                 
-                # Format timestamp for JSON
                 timestamp = await database_sync_to_async(lambda: message_obj.timestamp.isoformat())()
                 message_id = await database_sync_to_async(lambda: message_obj.id)()
                 
                 logger.info(f"Message saved to database with ID: {message_id}")
                 
-                # Get sender info to include in the message
                 sender = await self.get_user_by_id(sender_id)
                 sender_username = await database_sync_to_async(lambda: sender.username if sender else 'Unknown')()
                 
-                # Send message to room group
                 await self.channel_layer.group_send(
                     self.room_group_name,
                     {
@@ -147,7 +132,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
                     }
                 )
                 
-                # Send confirmation to the sender
                 await self.send(text_data=json.dumps({
                     'status': 'sent',
                     'message_id': message_id,
@@ -155,7 +139,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
             except Exception as db_error:
                 logger.error(f"Database error when saving message: {str(db_error)}")
                 logger.error(traceback.format_exc())
-                # Send error to the client
                 await self.send(text_data=json.dumps({
                     'error': 'Failed to save message',
                     'status': 'error'
@@ -171,7 +154,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
                 'status': 'error'
             }))
     
-    # Handler for messages broadcast to the group
     @database_sync_to_async
     def get_user_by_id(self, user_id):
         """Get user by ID from database"""
@@ -187,7 +169,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
     async def chat_message(self, event):
         """Send message to WebSocket when received from group"""
         try:
-            # Send message to WebSocket client with all available information
             message_data = {
                 'type': 'chat_message',
                 'message': event['message'],
@@ -197,7 +178,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
                 'is_emoji': event['is_emoji']
             }
             
-            # Add additional fields if available
             if 'message_id' in event:
                 message_data['message_id'] = event['message_id']
             if 'sender_username' in event:
@@ -217,16 +197,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
         except User.DoesNotExist:
             return None
             
-    @database_sync_to_async
-    def get_user_by_id(self, user_id):
-        try:
-            return User.objects.get(id=user_id)
-        except User.DoesNotExist:
-            return None
-        except Exception as e:
-            logger.error(f"Error getting user by ID {user_id}: {str(e)}")
-            return None
-
     @database_sync_to_async
     def save_message(self, sender, recipient, content, is_emoji):
         return Message.objects.create(

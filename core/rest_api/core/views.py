@@ -506,17 +506,13 @@ class PublicUserView(APIView):
                 user = User.objects.get(id=id)
             elif username is not None:
                 logger.info(f"Fetching by username={username}")
-                # First try exact match, then case-insensitive lookup
                 try:
-                    # Try exact match first
                     user = User.objects.get(username=username)
                     logger.info(f"Found user with exact username match: {username}")
                 except User.DoesNotExist:
-                    # Fall back to case-insensitive match
                     logger.info(f"Exact match not found, trying case-insensitive lookup for: {username}")
                     user = User.objects.filter(username__iexact=username).first()
                     if not user:
-                        # Try username as partial match if still not found
                         logger.info(f"Case-insensitive lookup failed, trying partial match for: {username}")
                         user = User.objects.filter(username__icontains=username).first()
                         if not user:
@@ -615,18 +611,14 @@ class FriendRequestViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         to_user_id = serializer.validated_data.get('to_user_id')
         
-        # Check if a request already exists
         existing_request = FriendRequest.objects.filter(
             from_user=self.request.user,
             to_user_id=to_user_id
         ).first()
         
         if existing_request:
-            # If request exists, don't create a new one
-            # We can't return a Response from perform_create, so we'll just not save a new one
             return
         
-        # Also ensure no duplicate exists before saving
         FriendRequest.objects.filter(
             from_user=self.request.user,
             to_user_id=to_user_id
@@ -642,8 +634,6 @@ class FriendRequestViewSet(viewsets.ModelViewSet):
             return Response({'error': 'User not found'}, status=status.HTTP_404_NOT_FOUND)
             
         try:
-            # Find the request from current user to target user and delete it
-            # Use delete() instead of first().delete() to ensure we clean up any duplicates
             deleted_count = FriendRequest.objects.filter(
                 from_user=request.user,
                 to_user=user
@@ -652,7 +642,6 @@ class FriendRequestViewSet(viewsets.ModelViewSet):
             if deleted_count > 0:
                 return Response({"detail": "Friend request cancelled"}, status=status.HTTP_200_OK)
             else:
-                # Even if no requests were found, return 200 OK to avoid error on the frontend
                 return Response({"detail": "No friend request found"}, status=status.HTTP_200_OK)
                 
         except Exception as e:
@@ -718,17 +707,14 @@ class FriendshipViewSet(viewsets.ModelViewSet):
     def remove_friend(self, request, friend_id=None):
         """Remove a friend by deleting both friendship records"""
         try:
-            # Find the friend user
             friend = User.objects.get(id=friend_id)
             
-            # Check both directions of the friendship
             friendship1 = Friendship.objects.filter(user=request.user, friend=friend)
             friendship2 = Friendship.objects.filter(user=friend, friend=request.user)
             
             if not friendship1.exists() and not friendship2.exists():
                 return Response({"error": "Friendship does not exist"}, status=status.HTTP_404_NOT_FOUND)
             
-            # Delete both friendship records
             if friendship1.exists():
                 friendship1.delete()
             if friendship2.exists():
@@ -749,22 +735,18 @@ class UserBlockViewSet(viewsets.ModelViewSet):
         return UserBlock.objects.filter(user=self.request.user)
     
     def perform_create(self, serializer):
-        # Check if we're trying to block ourselves
         blocked_user_id = serializer.validated_data.get('blocked_user_id')
         if blocked_user_id == self.request.user.id:
             raise serializers.ValidationError("You cannot block yourself")
             
-        # Delete any existing friendship when blocking
         try:
             blocked_user = User.objects.get(id=blocked_user_id)
             
-            # Remove any existing friendship
             Friendship.objects.filter(
                 (Q(user=self.request.user) & Q(friend=blocked_user)) |
                 (Q(user=blocked_user) & Q(friend=self.request.user))
             ).delete()
             
-            # Delete any pending friend requests
             FriendRequest.objects.filter(
                 (Q(from_user=self.request.user) & Q(to_user=blocked_user)) |
                 (Q(from_user=blocked_user) & Q(to_user=self.request.user))
@@ -802,10 +784,8 @@ class UserSearchView(APIView):
         
         logger.info(f"Searching for users with query: {search_query}")
         
-        # Find users by case-insensitive username match
         users = User.objects.filter(username__icontains=search_query)[:10]
         
-        # Serialize and return the results
         serializer = PublicUserSerializer(users, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -816,13 +796,11 @@ class FriendshipStatusView(APIView):
     def get(self, request, user_id):
         logger.info(f"FriendshipStatusView: checking status for user_id={user_id}")
         try:
-            # Check if user_id is numeric or a username
             if user_id.isdigit():
                 logger.info(f"Looking up target user by ID: {user_id}")
                 target_user = User.objects.get(id=user_id)
             else:
                 logger.info(f"Looking up target user by username: {user_id}")
-                # First try exact match, then case-insensitive
                 try:
                     target_user = User.objects.get(username=user_id)
                 except User.DoesNotExist:
@@ -833,7 +811,6 @@ class FriendshipStatusView(APIView):
             
             logger.info(f"Found target user: {target_user.username} (ID: {target_user.id})")
             
-            # Check for existing friendship
             friendship = Friendship.objects.filter(
                 (Q(user=request.user, friend=target_user) | Q(user=target_user, friend=request.user))
             ).first()
@@ -841,7 +818,6 @@ class FriendshipStatusView(APIView):
                 logger.info(f"Friendship exists between {request.user.username} and {target_user.username}")
                 return Response({"status": "accepted"})
             
-            # Check for pending requests
             request_sent = FriendRequest.objects.filter(
                 from_user=request.user, to_user=target_user, status='pending'
             ).first()
@@ -1023,17 +999,13 @@ class DashboardView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, user_id=None):
-        # If user_id is provided, fetch that user's dashboard
-        # Otherwise, fetch the current user's dashboard
         if user_id:
             try:
-                # Check if user_id is numeric or a username
                 if user_id.isdigit():
                     logger.info(f"Looking up dashboard for numeric ID: {user_id}")
                     user = User.objects.get(id=user_id)
                 else:
                     logger.info(f"Looking up dashboard for username: {user_id}")
-                    # Try exact match first, then case-insensitive
                     try:
                         user = User.objects.get(username=user_id)
                     except User.DoesNotExist:
