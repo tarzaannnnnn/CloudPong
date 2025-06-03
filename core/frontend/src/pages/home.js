@@ -60,7 +60,7 @@ class HOME extends HTMLElement {
     const accessToken = localStorage.getItem('access_token');
     if (!accessToken) {
       console.log('No access token, redirecting to /login');
-      window.location.href = '/login';
+      app.state.currentPage = '/login';
       return;
     }
 
@@ -70,7 +70,7 @@ class HOME extends HTMLElement {
       this.shadow.appendChild(template.content.cloneNode(true));
     } else {
       console.log('Not authenticated, redirecting to /login');
-      window.location.href = '/login';
+      app.state.currentPage = '/login';
     }
   }
 
