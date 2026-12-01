@@ -3,6 +3,7 @@ from http.cookies import SimpleCookie
 import json
 import logging
 import random
+import re
 import uuid
 from urllib.parse import parse_qs
 
@@ -64,8 +65,12 @@ class ChatConsumer(AsyncWebsocketConsumer):
             return
 
         self.room_name = self.scope['url_route']['kwargs']['room_name']
+        clean_me = re.sub(r'[^a-zA-Z0-9]', '', self.user.username)
         parts = self.room_name.split('_')
-        if self.user.username not in parts or len(parts) < 2:
+        is_dm_ids = (len(parts) == 3 and parts[0] == 'dm' and str(self.user.id) in parts[1:])
+        is_clean_names = (len(parts) == 2 and clean_me in parts)
+        is_raw_names = (self.room_name.startswith(f"{self.user.username}_") or self.room_name.endswith(f"_{self.user.username}"))
+        if not (is_dm_ids or is_clean_names or is_raw_names):
             await self.close(code=4003)
             return
 
