@@ -1,5 +1,8 @@
 from rest_framework import serializers
-from .models import User, FriendRequest, Friendship, Game, Message, UserBlock, Tournament, TournamentMatch
+from .models import (
+    User, FriendRequest, Friendship, Game, Message, UserBlock,
+    Tournament, TournamentMatch, Post, PostComment, PostVote,
+)
 from .avatar import generate_default_avatar_data_uri
 
 
@@ -169,3 +172,41 @@ class UserBlockSerializer(serializers.ModelSerializer):
         except User.DoesNotExist:
             raise serializers.ValidationError({'blocked_user_id': 'User not found'})
         return UserBlock.objects.create(blocked_user=blocked_user, **validated_data)
+
+
+class PostCommentSerializer(serializers.ModelSerializer):
+    author = PublicUserSerializer(read_only=True)
+
+    class Meta:
+        model = PostComment
+        fields = ['id', 'author', 'content', 'created_at']
+
+
+class PostSerializer(serializers.ModelSerializer):
+    author = PublicUserSerializer(read_only=True)
+    comments = PostCommentSerializer(many=True, read_only=True)
+    score = serializers.SerializerMethodField()
+    user_vote = serializers.SerializerMethodField()
+    comment_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Post
+        fields = [
+            'id', 'author', 'title', 'content', 'category',
+            'created_at', 'score', 'user_vote', 'comment_count', 'comments',
+        ]
+
+    def get_score(self, obj):
+        return sum(v.value for v in obj.votes.all())
+
+    def get_user_vote(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return 0
+        for v in obj.votes.all():
+            if v.user_id == request.user.id:
+                return v.value
+        return 0
+
+    def get_comment_count(self, obj):
+        return obj.comments.count()

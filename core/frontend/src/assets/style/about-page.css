@@ -20,12 +20,18 @@
 
 .about-page {
   font-family: var(--body-font);
-  background: radial-gradient(farthest-corner at 30% 80%, var(--primary-blue), var(--dead-blue));
+  background: #000000;
   color: var(--white);
   position: relative;
   overflow: hidden;
   min-height: 100vh;
-  padding: 2rem 0;
+  padding: 2rem 0 2rem 224px;
+}
+
+@media (max-width: 900px) {
+  .about-page {
+    padding: 4.5rem 0 2rem 0;
+  }
 }
 
 .container {

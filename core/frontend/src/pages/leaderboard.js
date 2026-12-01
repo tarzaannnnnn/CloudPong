@@ -9,10 +9,14 @@ class LeaderboardPage extends HTMLElement {
       <div class="cp-shell">
         <header-bar></header-bar>
         <main class="cp-main">
-          <loading-page inline message="Fetching rankings..."></loading-page>
+          <loading-page inline message="INITIALIZING // GLOBAL RANKINGS..."></loading-page>
         </main>
       </div>`;
 
+    await this.load();
+  }
+
+  async load() {
     const main = this.querySelector('.cp-main');
     const res = await apiFetch('/api/leaderboard/', { method: 'GET' });
     if (!res.ok) {
@@ -23,40 +27,43 @@ class LeaderboardPage extends HTMLElement {
 
     main.innerHTML = /*html*/ `
       <div style="display:grid;gap:1.25rem;">
-        <div>
-          <h1 class="cp-title">Global Leaderboard</h1>
-          <p class="cp-subtitle">Top players ranked by server-verified wins.</p>
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:1rem;padding-bottom:1rem;border-bottom:1px solid var(--border-subtle);">
+          <div>
+            <span class="cp-eyebrow">05. // GLOBAL RANKINGS</span>
+            <h1 class="cp-title">Leaderboard</h1>
+          </div>
+          <button class="cp-btn" id="refreshBtn">Refresh</button>
         </div>
 
-        <section class="cp-card" style="overflow-x:auto;">
-          <table style="width:100%;border-collapse:collapse;font-size:0.9rem;">
+        <section class="cp-card" style="overflow-x:auto;padding:0;">
+          <table style="width:100%;border-collapse:collapse;font-size:0.88rem;">
             <thead>
-              <tr style="text-align:left;color:var(--text-secondary);border-bottom:1px solid var(--border-subtle);">
-                <th style="padding:0.65rem;">Rank</th>
-                <th style="padding:0.65rem;">Player</th>
-                <th style="padding:0.65rem;">Games</th>
-                <th style="padding:0.65rem;">Wins</th>
-                <th style="padding:0.65rem;">Losses</th>
-                <th style="padding:0.65rem;">Win Rate</th>
+              <tr style="text-align:left;color:var(--text-secondary);border-bottom:1px solid var(--border-subtle);font-family:var(--font-mono);font-size:0.7rem;text-transform:uppercase;letter-spacing:0.15em;">
+                <th style="padding:0.85rem 1rem;">Rank</th>
+                <th style="padding:0.85rem 1rem;">Player</th>
+                <th style="padding:0.85rem 1rem;">Games</th>
+                <th style="padding:0.85rem 1rem;">Wins</th>
+                <th style="padding:0.85rem 1rem;">Losses</th>
+                <th style="padding:0.85rem 1rem;">Win Rate</th>
               </tr>
             </thead>
             <tbody>
               ${
                 users.length === 0
-                  ? `<tr><td colspan="6" style="padding:1.25rem;text-align:center;color:var(--text-secondary);">No players ranked yet.</td></tr>`
+                  ? `<tr><td colspan="6" style="padding:1.5rem;text-align:center;color:var(--text-secondary);">No players ranked yet.</td></tr>`
                   : users
                       .map(
                         (u, idx) => `
                         <tr data-user="${escapeHtml(u.username)}" style="cursor:pointer;border-bottom:1px solid var(--border-subtle);">
-                          <td class="mono" style="padding:0.75rem 0.65rem;color:${idx === 0 ? 'var(--warning)' : 'var(--text-secondary)'};font-weight:700;">#${idx + 1}</td>
-                          <td style="padding:0.75rem 0.65rem;display:flex;align-items:center;gap:0.65rem;">
-                            <img class="cp-avatar" src="${getAvatarUrl(u)}" alt="" style="width:32px;height:32px;" />
-                            <span style="font-weight:600;">${escapeHtml(u.username)}</span>
+                          <td class="mono" style="padding:0.8rem 1rem;color:${idx === 0 ? '#ffffff' : 'var(--text-secondary)'};font-weight:700;">${String(idx + 1).padStart(2, '0')}</td>
+                          <td style="padding:0.8rem 1rem;display:flex;align-items:center;gap:0.65rem;">
+                            <img class="cp-avatar" src="${getAvatarUrl(u)}" alt="" style="width:30px;height:30px;" />
+                            <span style="font-weight:600;">@${escapeHtml(u.username)}</span>
                           </td>
-                          <td class="mono" style="padding:0.75rem 0.65rem;">${u.total_games}</td>
-                          <td class="mono" style="padding:0.75rem 0.65rem;color:var(--success);">${u.wins}</td>
-                          <td class="mono" style="padding:0.75rem 0.65rem;color:var(--danger);">${u.losses}</td>
-                          <td class="mono" style="padding:0.75rem 0.65rem;color:var(--accent);">${u.win_rate}%</td>
+                          <td class="mono" style="padding:0.8rem 1rem;">${u.total_games}</td>
+                          <td class="mono" style="padding:0.8rem 1rem;color:var(--success);">${u.wins}</td>
+                          <td class="mono" style="padding:0.8rem 1rem;color:var(--danger);">${u.losses}</td>
+                          <td class="mono" style="padding:0.8rem 1rem;">${u.win_rate}%</td>
                         </tr>`
                       )
                       .join('')
@@ -67,6 +74,7 @@ class LeaderboardPage extends HTMLElement {
       </div>
     `;
 
+    main.querySelector('#refreshBtn').addEventListener('click', () => this.load());
     main.querySelectorAll('tr[data-user]').forEach((row) => {
       row.addEventListener('click', () => {
         appState.currentPage = `/users/${encodeURIComponent(row.dataset.user)}`;

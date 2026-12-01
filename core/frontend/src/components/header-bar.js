@@ -12,7 +12,7 @@ class HeaderBar extends HTMLElement {
     this._onNotification = () => this.renderNotifications();
     this._onDocClick = (e) => {
       if (!this.contains(e.target) && !this.shadow.contains(e.target)) {
-        this.closeMenus();
+        this.closePopovers();
       }
     };
   }
@@ -36,268 +36,341 @@ class HeaderBar extends HTMLElement {
   renderShell() {
     const path = window.location.pathname;
     const navItems = [
-      { to: '/home', label: 'Home' },
-      { to: '/selectgamemode', label: 'Play' },
-      { to: '/tournament', label: 'Tournaments' },
-      { to: '/chat', label: 'Chat' },
-      { to: '/leaderboard', label: 'Leaderboard' },
-      { to: '/friendrequest', label: 'Requests' },
-      { to: '/about', label: 'About' },
+      { idx: '01', to: '/home', label: 'Feed' },
+      { idx: '02', to: '/selectgamemode', label: 'Arena' },
+      { idx: '03', to: '/tournament', label: 'Tournaments' },
+      { idx: '04', to: '/chat', label: 'Chat' },
+      { idx: '05', to: '/leaderboard', label: 'Rankings' },
+      { idx: '06', to: '/friendrequest', label: 'Requests' },
+      { idx: '07', to: '/about', label: 'About' },
     ];
 
     this.shadow.innerHTML = /*html*/ `
       <style>
         :host {
-          display: block;
-          position: sticky;
-          top: 0;
-          z-index: 40;
-          background: rgba(11, 15, 25, 0.9);
-          border-bottom: 1px solid rgba(148, 163, 184, 0.16);
-          backdrop-filter: blur(8px);
           font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         }
-        .bar {
-          width: min(1160px, 94vw);
-          height: 58px;
-          margin: 0 auto;
+        .rail {
+          position: fixed;
+          top: 0;
+          left: 0;
+          bottom: 0;
+          width: 224px;
+          background: rgba(0, 0, 0, 0.94);
+          border-right: 1px solid rgba(255, 255, 255, 0.1);
           display: flex;
-          align-items: center;
+          flex-direction: column;
           justify-content: space-between;
-          gap: 1rem;
+          padding: 1.25rem 1rem;
+          z-index: 60;
+        }
+        .top-hairline {
+          position: fixed;
+          top: 0;
+          left: 0;
+          right: 0;
+          height: 1.5px;
+          background: linear-gradient(90deg, #52525b, #ffffff, #52525b);
+          z-index: 120;
+          pointer-events: none;
         }
         .brand {
           display: flex;
           align-items: center;
           gap: 0.6rem;
-          color: #f8fafc;
-          font-weight: 700;
+          color: #ffffff;
+          font-weight: 800;
           font-size: 1rem;
-          letter-spacing: -0.02em;
+          letter-spacing: -0.04em;
           cursor: pointer;
-          white-space: nowrap;
+          padding-bottom: 1rem;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.1);
         }
-        .nav {
-          display: flex;
-          align-items: center;
-          gap: 0.25rem;
-          overflow-x: auto;
-        }
-        .nav-link {
-          padding: 0.4rem 0.7rem;
-          border-radius: 7px;
-          font-size: 0.85rem;
-          font-weight: 500;
-          color: #94a3b8;
-          cursor: pointer;
-          border: none;
-          background: transparent;
-          white-space: nowrap;
-          transition: color 140ms ease, background 140ms ease;
-        }
-        .nav-link:hover, .nav-link.active {
-          color: #f8fafc;
-          background: rgba(56, 189, 248, 0.1);
-        }
-        .nav-link.active {
-          color: #38bdf8;
-        }
-        .right {
-          display: flex;
-          align-items: center;
-          gap: 0.75rem;
+        .search-wrap {
           position: relative;
-        }
-        .search-box {
-          position: relative;
+          margin: 0.85rem 0;
         }
         .search-input {
-          width: 180px;
-          padding: 0.4rem 0.75rem;
-          border-radius: 8px;
-          border: 1px solid rgba(148, 163, 184, 0.18);
-          background: #121826;
-          color: #f8fafc;
-          font-size: 0.84rem;
+          width: 100%;
+          padding: 0.45rem 0.65rem;
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          background: #09090b;
+          color: #ffffff;
+          font-size: 0.8rem;
+          border-radius: 2px;
           outline: none;
         }
         .search-input:focus {
-          border-color: #38bdf8;
+          border-color: rgba(255, 255, 255, 0.5);
         }
-        .popover {
-          position: absolute;
-          top: calc(100% + 8px);
-          right: 0;
-          width: 280px;
-          background: #121826;
-          border: 1px solid rgba(148, 163, 184, 0.2);
-          border-radius: 10px;
-          padding: 0.4rem;
-          box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
-          display: none;
-          max-height: 340px;
+        .nav {
+          display: flex;
+          flex-direction: column;
+          gap: 0.2rem;
+          flex: 1;
           overflow-y: auto;
         }
-        .popover.open {
-          display: block;
+        .nav-link {
+          display: flex;
+          align-items: center;
+          gap: 0.6rem;
+          padding: 0.5rem 0.55rem;
+          border: none;
+          border-left: 2px solid transparent;
+          background: transparent;
+          color: #a1a1aa;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 0.72rem;
+          letter-spacing: 0.15em;
+          text-transform: uppercase;
+          cursor: pointer;
+          text-align: left;
+          transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
         }
+        .nav-link:hover {
+          color: #ffffff;
+          background: rgba(255, 255, 255, 0.04);
+        }
+        .nav-link.active {
+          color: #ffffff;
+          border-left-color: #ffffff;
+          background: rgba(255, 255, 255, 0.06);
+          font-weight: 700;
+        }
+        .idx {
+          color: #52525b;
+          font-size: 0.68rem;
+        }
+        .nav-link.active .idx {
+          color: #ffffff;
+        }
+        .bottom {
+          border-top: 1px solid rgba(255, 255, 255, 0.1);
+          padding-top: 0.85rem;
+          display: grid;
+          gap: 0.6rem;
+          position: relative;
+        }
+        .notif-row {
+          display: flex;
+          gap: 0.45rem;
+        }
+        .mini-btn {
+          flex: 1;
+          padding: 0.45rem 0.55rem;
+          border: 1px solid rgba(255, 255, 255, 0.16);
+          background: #09090b;
+          color: #e4e4e7;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 0.66rem;
+          text-transform: uppercase;
+          letter-spacing: 0.14em;
+          border-radius: 2px;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+        }
+        .mini-btn:hover {
+          background: #ffffff;
+          color: #000000;
+          border-color: #ffffff;
+        }
+        .badge {
+          background: #ffffff;
+          color: #000000;
+          padding: 0 5px;
+          font-size: 0.65rem;
+          font-weight: 800;
+          display: none;
+        }
+        .badge.show { display: inline-block; }
+        .mini-btn:hover .badge {
+          background: #000000;
+          color: #ffffff;
+        }
+        .user-card {
+          display: flex;
+          align-items: center;
+          gap: 0.6rem;
+          padding: 0.45rem;
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          background: #09090b;
+          color: #ffffff;
+          cursor: pointer;
+          border-radius: 2px;
+        }
+        .user-card img {
+          width: 30px;
+          height: 30px;
+          border-radius: 2px;
+          image-rendering: pixelated;
+          border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .popover {
+          position: fixed;
+          left: 232px;
+          bottom: 18px;
+          width: 290px;
+          background: #09090b;
+          border: 1px solid rgba(255, 255, 255, 0.22);
+          border-radius: 2px;
+          padding: 0.5rem;
+          display: none;
+          max-height: 360px;
+          overflow-y: auto;
+          z-index: 90;
+        }
+        .popover.open { display: block; }
+        .search-popover {
+          position: absolute;
+          top: calc(100% + 4px);
+          left: 0;
+          right: 0;
+          background: #09090b;
+          border: 1px solid rgba(255, 255, 255, 0.22);
+          border-radius: 2px;
+          display: none;
+          z-index: 95;
+          max-height: 260px;
+          overflow-y: auto;
+        }
+        .search-popover.open { display: block; }
         .pop-item {
           display: flex;
           align-items: center;
-          gap: 0.65rem;
-          padding: 0.5rem 0.65rem;
-          border-radius: 7px;
-          color: #f8fafc;
-          font-size: 0.85rem;
-          cursor: pointer;
+          gap: 0.6rem;
+          width: 100%;
+          padding: 0.5rem;
           border: none;
           background: transparent;
-          width: 100%;
-          text-align: left;
-        }
-        .pop-item:hover {
-          background: rgba(56, 189, 248, 0.12);
-        }
-        .icon-btn {
-          position: relative;
-          width: 34px;
-          height: 34px;
-          border-radius: 8px;
-          border: 1px solid rgba(148, 163, 184, 0.18);
-          background: #121826;
-          color: #cbd5e1;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-        }
-        .icon-btn:hover {
-          border-color: rgba(56, 189, 248, 0.5);
-          color: #38bdf8;
-        }
-        .dot-badge {
-          position: absolute;
-          top: -4px;
-          right: -4px;
-          min-width: 16px;
-          height: 16px;
-          padding: 0 4px;
-          border-radius: 999px;
-          background: #38bdf8;
-          color: #06101d;
-          font-size: 0.68rem;
-          font-weight: 700;
-          display: none;
-          align-items: center;
-          justify-content: center;
-        }
-        .dot-badge.show {
-          display: inline-flex;
-        }
-        .avatar-btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.5rem;
-          padding: 0.22rem 0.6rem 0.22rem 0.25rem;
-          border-radius: 999px;
-          border: 1px solid rgba(148, 163, 184, 0.2);
-          background: #121826;
-          color: #f8fafc;
-          cursor: pointer;
-          font-size: 0.84rem;
-        }
-        .avatar-btn img {
-          width: 28px;
-          height: 28px;
-          border-radius: 50%;
-          object-fit: cover;
-        }
-        .notif-card {
-          padding: 0.55rem 0.65rem;
-          border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+          color: #ffffff;
           font-size: 0.82rem;
-          color: #e2e8f0;
+          text-align: left;
+          cursor: pointer;
+        }
+        .pop-item:hover { background: rgba(255, 255, 255, 0.08); }
+        .notif-card {
+          padding: 0.55rem;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+          font-size: 0.8rem;
+          color: #e4e4e7;
         }
         .notif-card:last-child { border-bottom: none; }
         .notif-act {
-          margin-top: 0.4rem;
-          padding: 0.3rem 0.6rem;
-          border-radius: 6px;
+          margin-top: 0.35rem;
+          padding: 0.28rem 0.6rem;
+          background: #ffffff;
+          color: #000000;
           border: none;
-          background: #38bdf8;
-          color: #06101d;
-          font-size: 0.76rem;
-          font-weight: 600;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 0.65rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.12em;
           cursor: pointer;
         }
-        @media (max-width: 860px) {
-          .search-box { display: none; }
-          .brand-text { display: none; }
+        .mobile-bar {
+          display: none;
+          position: fixed;
+          top: 0;
+          left: 0;
+          right: 0;
+          height: 58px;
+          background: rgba(0, 0, 0, 0.94);
+          border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+          padding: 0 1rem;
+          align-items: center;
+          justify-content: space-between;
+          z-index: 70;
+        }
+        @media (max-width: 900px) {
+          .rail {
+            transform: translateX(-100%);
+            transition: transform 180ms ease;
+            top: 58px;
+          }
+          .rail.mobile-open { transform: translateX(0); }
+          .mobile-bar { display: flex; }
+          .popover { left: 1rem; right: 1rem; bottom: auto; top: 66px; width: auto; }
         }
       </style>
-      <header class="bar">
-        <div class="brand" id="brandBtn">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-            <circle cx="12" cy="12" r="9.5" stroke="#38BDF8" stroke-width="1.6"/>
-            <rect x="6.5" y="8" width="2" height="8" rx="1" fill="#F8FAFC"/>
-            <rect x="15.5" y="8" width="2" height="8" rx="1" fill="#38BDF8"/>
-            <circle cx="12" cy="12" r="1.7" fill="#F8FAFC"/>
-          </svg>
-          <span class="brand-text">CloudPong</span>
+      <div class="top-hairline"></div>
+      <div class="mobile-bar">
+        <button class="mini-btn" id="mobileMenuBtn" style="flex:0;">MENU</button>
+        <span style="font-weight:800;letter-spacing:-0.04em;color:#fff;" id="mobileBrand">CLOUDPONG</span>
+        <button class="mini-btn" id="mobileNotifBtn" style="flex:0;">ALERTS <span class="badge" id="mNotifBadge"></span></button>
+      </div>
+
+      <aside class="rail" id="rail">
+        <div>
+          <div class="brand" id="brandBtn">
+            <span>CLOUDPONG // OS</span>
+          </div>
+          <div class="search-wrap">
+            <input class="search-input" id="searchInput" type="search" placeholder="SEARCH PLAYERS..." autocomplete="off" />
+            <div class="search-popover" id="searchPopover"></div>
+          </div>
+          <nav class="nav">
+            ${navItems
+              .map(
+                (item) => `
+              <button class="nav-link ${path === item.to ? 'active' : ''}" data-to="${item.to}">
+                <span class="idx">${item.idx}.</span>
+                <span>${item.label}</span>
+              </button>`
+              )
+              .join('')}
+          </nav>
         </div>
 
-        <nav class="nav">
-          ${navItems
-            .map(
-              (item) =>
-                `<button class="nav-link ${path === item.to ? 'active' : ''}" data-to="${item.to}">${item.label}</button>`
-            )
-            .join('')}
-        </nav>
-
-        <div class="right">
-          <div class="search-box">
-            <input class="search-input" id="searchInput" type="search" placeholder="Search players..." autocomplete="off" />
-            <div class="popover" id="searchPopover"></div>
+        <div class="bottom">
+          <div class="notif-row">
+            <button class="mini-btn" id="notifBtn">
+              <span>ALERTS</span>
+              <span class="badge" id="notifBadge"></span>
+            </button>
+            <button class="mini-btn" id="settingsQuickBtn" style="flex:0;">CFG</button>
           </div>
 
-          <button class="icon-btn" id="notifBtn" aria-label="Notifications">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-            </svg>
-            <span class="dot-badge" id="notifBadge"></span>
-          </button>
-          <div class="popover" id="notifPopover"></div>
-
-          <button class="avatar-btn" id="userBtn">
-            <img id="userAvatar" src="" alt="avatar" />
-            <span id="userName">Player</span>
-          </button>
-          <div class="popover" id="userPopover" style="width:180px;">
-            <button class="pop-item" data-nav="/users">Profile</button>
-            <button class="pop-item" data-nav="/settings">Settings</button>
-            <button class="pop-item" data-nav="/dashboard">Stats</button>
-            <button class="pop-item" id="logoutBtn" style="color:#fca5a5;">Log Out</button>
+          <div class="user-card" id="userBtn">
+            <img id="userAvatar" src="" alt="" />
+            <div style="min-width:0;">
+              <div id="userName" style="font-size:0.82rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Player</div>
+              <div style="font-family:monospace;font-size:0.64rem;color:#71717a;text-transform:uppercase;">Profile / Exit</div>
+            </div>
           </div>
         </div>
-      </header>
+      </aside>
+
+      <div class="popover" id="notifPopover"></div>
+      <div class="popover" id="userPopover" style="width:200px;">
+        <button class="pop-item" data-nav="/users">01. PROFILE</button>
+        <button class="pop-item" data-nav="/settings">02. SETTINGS</button>
+        <button class="pop-item" data-nav="/dashboard">03. TELEMETRY</button>
+        <button class="pop-item" id="logoutBtn" style="color:#fca5a5;">04. LOG OUT</button>
+      </div>
     `;
   }
 
-  closeMenus() {
+  closePopovers() {
     this.shadow.getElementById('searchPopover')?.classList.remove('open');
     this.shadow.getElementById('notifPopover')?.classList.remove('open');
     this.shadow.getElementById('userPopover')?.classList.remove('open');
   }
 
   bindEvents() {
-    this.shadow.getElementById('brandBtn').addEventListener('click', () => {
-      appState.currentPage = '/home';
+    this.shadow.getElementById('brandBtn').addEventListener('click', () => (appState.currentPage = '/home'));
+    this.shadow.getElementById('mobileBrand').addEventListener('click', () => (appState.currentPage = '/home'));
+    this.shadow.getElementById('settingsQuickBtn').addEventListener('click', () => (appState.currentPage = '/settings'));
+
+    this.shadow.getElementById('mobileMenuBtn').addEventListener('click', () => {
+      this.shadow.getElementById('rail').classList.toggle('mobile-open');
     });
 
     this.shadow.querySelectorAll('.nav-link').forEach((btn) => {
       btn.addEventListener('click', () => {
+        this.shadow.getElementById('rail').classList.remove('mobile-open');
         appState.currentPage = btn.dataset.to;
       });
     });
@@ -306,35 +379,36 @@ class HeaderBar extends HTMLElement {
     const userPop = this.shadow.getElementById('userPopover');
     userBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const isOpen = userPop.classList.contains('open');
-      this.closeMenus();
-      if (!isOpen) userPop.classList.add('open');
+      const open = userPop.classList.contains('open');
+      this.closePopovers();
+      if (!open) userPop.classList.add('open');
     });
 
-    userPop.querySelectorAll('[data-nav]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.closeMenus();
-        appState.currentPage = btn.dataset.nav;
+    userPop.querySelectorAll('[data-nav]').forEach((b) => {
+      b.addEventListener('click', () => {
+        this.closePopovers();
+        appState.currentPage = b.dataset.nav;
       });
     });
 
     this.shadow.getElementById('logoutBtn').addEventListener('click', async () => {
-      this.closeMenus();
+      this.closePopovers();
       Notifications.disconnect();
       await Auth.logout();
     });
 
-    const notifBtn = this.shadow.getElementById('notifBtn');
-    const notifPop = this.shadow.getElementById('notifPopover');
-    notifBtn.addEventListener('click', (e) => {
+    const toggleNotif = (e) => {
       e.stopPropagation();
-      const isOpen = notifPop.classList.contains('open');
-      this.closeMenus();
-      if (!isOpen) {
-        notifPop.classList.add('open');
+      const pop = this.shadow.getElementById('notifPopover');
+      const open = pop.classList.contains('open');
+      this.closePopovers();
+      if (!open) {
+        pop.classList.add('open');
         Notifications.markAllSeen();
       }
-    });
+    };
+    this.shadow.getElementById('notifBtn').addEventListener('click', toggleNotif);
+    this.shadow.getElementById('mobileNotifBtn').addEventListener('click', toggleNotif);
 
     const searchInput = this.shadow.getElementById('searchInput');
     const searchPop = this.shadow.getElementById('searchPopover');
@@ -357,23 +431,20 @@ class HeaderBar extends HTMLElement {
       if (!res.ok) return;
       const users = await res.json();
       if (!users.length) {
-        searchPop.innerHTML = `<div class="notif-card" style="color:#94a3b8;">No players found</div>`;
+        searchPop.innerHTML = `<div class="notif-card" style="color:#a1a1aa;">No players found</div>`;
       } else {
         searchPop.innerHTML = users
           .map(
             (u) => `
           <button class="pop-item" data-username="${escapeHtml(u.username)}">
-            <img src="${getAvatarUrl(u)}" style="width:28px;height:28px;border-radius:50%;" alt="" />
-            <div>
-              <div style="font-weight:600;">${escapeHtml(u.username)}</div>
-              <div style="font-size:0.75rem;color:#94a3b8;">${escapeHtml(u.first_name || '')} ${escapeHtml(u.last_name || '')}</div>
-            </div>
+            <img src="${getAvatarUrl(u)}" style="width:24px;height:24px;border-radius:2px;image-rendering:pixelated;" alt="" />
+            <span>@${escapeHtml(u.username)}</span>
           </button>`
           )
           .join('');
         searchPop.querySelectorAll('[data-username]').forEach((el) => {
           el.addEventListener('click', () => {
-            this.closeMenus();
+            this.closePopovers();
             appState.currentPage = `/users/${encodeURIComponent(el.dataset.username)}`;
           });
         });
@@ -389,7 +460,7 @@ class HeaderBar extends HTMLElement {
       const user = await Auth.getCurrentUser();
       if (!user) return;
       this.shadow.getElementById('userAvatar').src = getAvatarUrl(user);
-      this.shadow.getElementById('userName').textContent = user.username;
+      this.shadow.getElementById('userName').textContent = `@${user.username}`;
     } catch {
       // ignore
     }
@@ -397,15 +468,21 @@ class HeaderBar extends HTMLElement {
 
   renderNotifications() {
     const badge = this.shadow.getElementById('notifBadge');
+    const mBadge = this.shadow.getElementById('mNotifBadge');
     const pop = this.shadow.getElementById('notifPopover');
     if (!badge || !pop) return;
 
     const unread = Notifications.getUnreadCount();
-    badge.textContent = unread > 9 ? '9+' : String(unread);
+    const label = unread > 9 ? '9+' : String(unread);
+    badge.textContent = label;
     badge.classList.toggle('show', unread > 0);
+    if (mBadge) {
+      mBadge.textContent = label;
+      mBadge.classList.toggle('show', unread > 0);
+    }
 
     if (!Notifications.items.length) {
-      pop.innerHTML = `<div class="notif-card" style="color:#94a3b8;">No recent alerts</div>`;
+      pop.innerHTML = `<div class="notif-card" style="color:#71717a;">No alerts in feed.</div>`;
       return;
     }
 
@@ -416,6 +493,8 @@ class HeaderBar extends HTMLElement {
           actionHtml = `<button class="notif-act" data-idx="${idx}">Join Match</button>`;
         } else if (item.type === 'tournament_invite' && item.tournament_id) {
           actionHtml = `<button class="notif-act" data-idx="${idx}">View Tournament</button>`;
+        } else if (item.type === 'chat_message' && item.sender_id) {
+          actionHtml = `<button class="notif-act" data-idx="${idx}">Open Chat</button>`;
         } else if (item.type === 'friend_request') {
           actionHtml = `<button class="notif-act" data-idx="${idx}">Review Request</button>`;
         }
@@ -426,11 +505,13 @@ class HeaderBar extends HTMLElement {
     pop.querySelectorAll('.notif-act').forEach((btn) => {
       btn.addEventListener('click', () => {
         const item = Notifications.items[Number(btn.dataset.idx)];
-        this.closeMenus();
+        this.closePopovers();
         if (item.type === 'game_invite') {
           appState.currentPage = `/onlinegame?room=${encodeURIComponent(item.room_id)}&win_score=${item.win_score || 5}`;
         } else if (item.type === 'tournament_invite') {
           appState.currentPage = `/tournament?id=${encodeURIComponent(item.tournament_id)}`;
+        } else if (item.type === 'chat_message') {
+          appState.currentPage = `/chat?user=${encodeURIComponent(item.sender_id)}`;
         } else if (item.type === 'friend_request') {
           appState.currentPage = '/friendrequest';
         }

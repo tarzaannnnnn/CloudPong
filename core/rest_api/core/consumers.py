@@ -256,6 +256,18 @@ class ChatConsumer(AsyncWebsocketConsumer):
                 },
             },
         )
+        await self.channel_layer.group_send(
+            f"user_{recipient.id}",
+            {
+                'type': 'push_notification',
+                'payload': {
+                    'type': 'chat_message',
+                    'sender_id': self.user.id,
+                    'from_username': self.user.username,
+                    'message': f"{self.user.username}: {message_text[:80]}",
+                },
+            },
+        )
 
     async def chat_signal(self, event):
         await self.send(text_data=json.dumps(event['payload']))
@@ -770,11 +782,11 @@ class GameConsumer(AsyncWebsocketConsumer):
     @database_sync_to_async
     def persist_online_result(self, room_id, players, winner_id, loser_id, s1, s2):
         game = Game.objects.filter(room_id=room_id).first()
-        if not game:
-            game = Game.objects.create(room_id=room_id, game_mode='online')
-            game.players.add(*(p[0] for p in players))
-        if game.status == 'finished':
+        if game and game.status == 'finished':
             return
+        if not game:
+            game = Game.objects.create(room_id=room_id, game_mode='online', status='in_progress')
+            game.players.add(*(p[0] for p in players))
         game.winner_id = winner_id
         game.player1_score = s1
         game.player2_score = s2

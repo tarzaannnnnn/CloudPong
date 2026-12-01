@@ -15,7 +15,7 @@ class TowfaPage extends HTMLElement {
     const isEnabling = isAuth && !isPending;
 
     this.innerHTML = /*html*/ `
-      <div class="cp-shell" style="justify-content:center;align-items:center;padding:2rem;">
+      <div class="cp-shell-auth" style="justify-content:center;align-items:center;padding:2rem;">
         <form class="cp-card" id="tfaForm" style="width:min(400px,94vw);display:grid;gap:1.15rem;text-align:center;">
           <div>
             <h1 class="cp-title" style="font-size:1.45rem;">Two-Factor Authentication</h1>

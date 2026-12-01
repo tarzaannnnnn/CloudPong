@@ -104,7 +104,7 @@ class Game(models.Model):
     winner = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='won_games')
     player1_score = models.IntegerField(default=0)
     player2_score = models.IntegerField(default=0)
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='finished')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='waiting')
     game_mode = models.CharField(max_length=20, choices=MODE_CHOICES, default='online')
     room_id = models.CharField(max_length=64, blank=True, null=True)
     start_time = models.DateTimeField(auto_now_add=True)
@@ -168,3 +168,36 @@ class Message(models.Model):
 
     def __str__(self):
         return f"{self.sender.username} to {self.recipient.username}: {self.content[:20]}"
+
+
+class Post(models.Model):
+    CATEGORY_CHOICES = (
+        ('discussion', 'Discussion'),
+        ('highlight', 'Highlight'),
+        ('lfg', 'Looking For Game'),
+        ('tournament', 'Tournament'),
+    )
+    author = models.ForeignKey(User, related_name='posts', on_delete=models.CASCADE)
+    title = models.CharField(max_length=140)
+    content = models.TextField(max_length=1200)
+    category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default='discussion')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.author.username}: {self.title[:30]}"
+
+
+class PostVote(models.Model):
+    post = models.ForeignKey(Post, related_name='votes', on_delete=models.CASCADE)
+    user = models.ForeignKey(User, related_name='post_votes', on_delete=models.CASCADE)
+    value = models.SmallIntegerField(default=1)  # 1 or -1
+
+    class Meta:
+        unique_together = ('post', 'user')
+
+
+class PostComment(models.Model):
+    post = models.ForeignKey(Post, related_name='comments', on_delete=models.CASCADE)
+    author = models.ForeignKey(User, related_name='post_comments', on_delete=models.CASCADE)
+    content = models.TextField(max_length=400)
+    created_at = models.DateTimeField(auto_now_add=True)

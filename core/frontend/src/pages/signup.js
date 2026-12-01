@@ -4,11 +4,12 @@ import appState from '../services/State.js';
 class SignupPage extends HTMLElement {
   connectedCallback() {
     this.innerHTML = /*html*/ `
-      <div class="cp-shell" style="justify-content:center;align-items:center;padding:2rem;">
+      <div class="cp-shell-auth" style="justify-content:center;align-items:center;padding:2rem;">
         <form class="cp-card" id="signupForm" style="width:min(460px,94vw);display:grid;gap:1rem;">
           <div>
-            <h1 class="cp-title" style="font-size:1.5rem;">Create your account</h1>
-            <p class="cp-subtitle" style="margin-top:0.25rem;">Traditional registration — your avatar colors are generated from your name.</p>
+            <span class="cp-eyebrow">00. // NEW ACCOUNT</span>
+            <h1 class="cp-title" style="font-size:1.55rem;">Create Account</h1>
+            <p class="cp-subtitle" style="margin-top:0.25rem;">Your pixelated avatar colors are generated from your name.</p>
           </div>
 
           <div id="errBox" class="cp-error" hidden></div>
@@ -45,12 +46,12 @@ class SignupPage extends HTMLElement {
             </div>
           </div>
 
-          <button class="cp-btn cp-btn-primary" id="submitBtn" type="submit" style="width:100%;padding:0.72rem;margin-top:0.25rem;">
-            Create Account
+          <button class="cp-btn cp-btn-primary" id="submitBtn" type="submit" style="width:100%;padding:0.75rem;">
+            Register
           </button>
 
-          <p class="cp-subtitle" style="text-align:center;font-size:0.86rem;">
-            Already registered? <router-link to="/login"><span style="color:var(--accent);font-weight:600;">Sign in</span></router-link>
+          <p class="cp-subtitle" style="text-align:center;font-size:0.84rem;">
+            Already registered? <router-link to="/login"><span style="color:#fff;font-weight:600;text-decoration:underline;">Sign In</span></router-link>
           </p>
         </form>
       </div>
@@ -73,7 +74,7 @@ class SignupPage extends HTMLElement {
       }
 
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Creating account...';
+      submitBtn.textContent = 'CREATING...';
 
       try {
         const res = await apiFetch('/api/auth/register/', {
@@ -95,7 +96,7 @@ class SignupPage extends HTMLElement {
         errBox.textContent = err.message || 'Registration failed';
         errBox.hidden = false;
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Create Account';
+        submitBtn.textContent = 'Register';
       }
     });
   }

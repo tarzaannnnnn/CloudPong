@@ -43,6 +43,9 @@ from .models import (
     Friendship,
     Game,
     Message,
+    Post,
+    PostComment,
+    PostVote,
     Tournament,
     User,
     UserBlock,
@@ -52,6 +55,8 @@ from .serializers import (
     FriendshipSerializer,
     GameSerializer,
     MessageSerializer,
+    PostCommentSerializer,
+    PostSerializer,
     PublicUserSerializer,
     TournamentSerializer,
     UserBlockSerializer,
@@ -838,7 +843,7 @@ class LeaderboardView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        users = User.objects.order_by('-wins', 'losses')[:10]
+        users = User.objects.order_by('-wins', 'losses', '-total_games', 'username')[:50]
         return Response(PublicUserSerializer(users, many=True, context={'request': request}).data)
 
 
@@ -924,6 +929,15 @@ class MessageViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     http_method_names = ['get', 'post', 'head', 'options']
 
+    def perform_create(self, serializer):
+        msg = serializer.save()
+        _notify_user(msg.recipient_id, {
+            'type': 'chat_message',
+            'sender_id': self.request.user.id,
+            'from_username': self.request.user.username,
+            'message': f"{self.request.user.username}: {msg.content[:80]}",
+        })
+
     def get_queryset(self):
         user = self.request.user
         blocked_ids = set(
@@ -962,3 +976,78 @@ class MessageViewSet(viewsets.ModelViewSet):
             sender_id=sender_id, recipient=request.user, is_read=False
         ).update(is_read=True)
         return Response({'marked': updated})
+
+
+class PostViewSet(viewsets.ModelViewSet):
+    serializer_class = PostSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ['get', 'post', 'delete', 'head', 'options']
+
+    def get_queryset(self):
+        user = self.request.user
+        blocked_ids = set(
+            UserBlock.objects.filter(user=user).values_list('blocked_user_id', flat=True)
+        ) | set(
+            UserBlock.objects.filter(blocked_user=user).values_list('user_id', flat=True)
+        )
+        qs = (
+            Post.objects.exclude(author_id__in=blocked_ids)
+            .select_related('author')
+            .prefetch_related('votes', 'comments__author')
+        )
+        category = self.request.query_params.get('category')
+        if category and category in ('discussion', 'highlight', 'lfg', 'tournament'):
+            qs = qs.filter(category=category)
+        return qs.order_by('-created_at')
+
+    def list(self, request, *args, **kwargs):
+        qs = self.get_queryset()
+        serializer = self.get_serializer(qs, many=True)
+        data = list(serializer.data)
+        if request.query_params.get('sort') == 'hot':
+            data.sort(key=lambda p: (p['score'], p['comment_count']), reverse=True)
+        return Response(data)
+
+    def perform_create(self, serializer):
+        serializer.save(author=self.request.user)
+
+    def destroy(self, request, *args, **kwargs):
+        post = self.get_object()
+        if post.author != request.user:
+            return Response({'error': 'Only the author can delete this post'}, status=status.HTTP_403_FORBIDDEN)
+        return super().destroy(request, *args, **kwargs)
+
+    @action(detail=True, methods=['post'], url_path='vote')
+    def vote(self, request, pk=None):
+        post = self.get_object()
+        try:
+            val = int(request.data.get('value', 1))
+        except (TypeError, ValueError):
+            return Response({'error': 'Invalid vote value'}, status=status.HTTP_400_BAD_REQUEST)
+        if val not in (1, -1):
+            return Response({'error': 'Vote must be 1 or -1'}, status=status.HTTP_400_BAD_REQUEST)
+
+        existing = PostVote.objects.filter(post=post, user=request.user).first()
+        if existing:
+            if existing.value == val:
+                existing.delete()
+            else:
+                existing.value = val
+                existing.save()
+        else:
+            PostVote.objects.create(post=post, user=request.user, value=val)
+
+        post.refresh_from_db()
+        return Response(self.get_serializer(post).data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='comment')
+    def comment(self, request, pk=None):
+        post = self.get_object()
+        content = str(request.data.get('content', '')).strip()
+        if not content or len(content) > 400:
+            return Response({'error': 'Comment must be 1-400 characters'}, status=status.HTTP_400_BAD_REQUEST)
+        c = PostComment.objects.create(post=post, author=request.user, content=content)
+        return Response(
+            PostCommentSerializer(c, context={'request': request}).data,
+            status=status.HTTP_201_CREATED,
+        )

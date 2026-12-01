@@ -38,6 +38,13 @@ const routes = [
     },
   },
   {
+    path: '/feed',
+    view: async () => {
+      await import('../pages/home.js');
+      return '<home-page></home-page>';
+    },
+  },
+  {
     path: '/selectgamemode',
     view: async () => {
       await import('../pages/selectgamemode.js');

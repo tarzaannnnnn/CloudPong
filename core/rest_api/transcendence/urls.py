@@ -7,7 +7,7 @@ from core.views import (
     PublicUserView, LeaderboardView, DashboardView, IsAuthenticatedView,
     UserProfileView, ProfilePictureUploadView, CustomTokenRefreshView,
     UserSearchView, MessageViewSet, FriendshipStatusView, UserBlockViewSet,
-    CSRFTokenView, UserAvatarView,
+    CSRFTokenView, UserAvatarView, PostViewSet,
 )
 from django.conf import settings
 from django.conf.urls.static import static
@@ -21,6 +21,7 @@ router.register(r'games', GameViewSet, basename='game')
 router.register(r'tournaments', TournamentViewSet, basename='tournament')
 router.register(r'messages', MessageViewSet, basename='message')
 router.register(r'blocks', UserBlockViewSet, basename='block')
+router.register(r'posts', PostViewSet, basename='post')
 
 urlpatterns = [
     path('admin/', admin.site.urls),

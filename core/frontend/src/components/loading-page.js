@@ -17,7 +17,7 @@ class LoadingPage extends HTMLElement {
   }
 
   render() {
-    const message = this.getAttribute('message') || 'Establishing orbital link...';
+    const message = this.getAttribute('message') || 'INITIALIZING // ARENA...';
     const isInline = this.hasAttribute('inline');
 
     this.shadow.innerHTML = /*html*/ `
@@ -27,44 +27,54 @@ class LoadingPage extends HTMLElement {
           width: 100%;
           ${isInline ? '' : 'min-height: 100vh;'}
         }
-        .loader-wrap {
-          ${isInline ? 'min-height: 280px;' : 'min-height: 100vh;'}
+        .wrap {
+          ${isInline ? 'min-height: 220px;' : 'min-height: 100vh;'}
           display: flex;
           flex-direction: column;
           align-items: center;
           justify-content: center;
-          gap: 1.25rem;
-          color: #f8fafc;
-          font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-          background: ${isInline ? 'transparent' : '#0b0f19'};
+          gap: 1.15rem;
+          background: ${isInline ? 'transparent' : '#000000'};
+          color: #ffffff;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         }
-        .orbit {
+        .track {
+          width: 160px;
+          height: 2px;
+          background: rgba(255, 255, 255, 0.14);
           position: relative;
-          width: 56px;
-          height: 56px;
-          border-radius: 50%;
-          border: 2px solid rgba(148, 163, 184, 0.18);
-          border-top-color: #38bdf8;
-          animation: spin 0.85s linear infinite;
+          overflow: hidden;
         }
-        .core {
+        .bar {
           position: absolute;
-          inset: 18px;
-          border-radius: 50%;
-          background: #38bdf8;
-          opacity: 0.85;
+          inset: 0;
+          width: 45%;
+          background: #ffffff;
+          animation: sweep 0.9s ease-in-out infinite alternate;
+        }
+        .box {
+          width: 22px;
+          height: 22px;
+          border: 1.5px solid #ffffff;
+          animation: rot 1.4s linear infinite;
         }
         .msg {
-          font-size: 0.92rem;
-          color: #94a3b8;
-          letter-spacing: 0.02em;
+          font-size: 0.7rem;
+          letter-spacing: 0.22em;
+          text-transform: uppercase;
+          color: #a1a1aa;
         }
-        @keyframes spin {
+        @keyframes sweep {
+          from { transform: translateX(-20%); }
+          to { transform: translateX(140%); }
+        }
+        @keyframes rot {
           to { transform: rotate(360deg); }
         }
       </style>
-      <div class="loader-wrap" role="status" aria-live="polite">
-        <div class="orbit"><div class="core"></div></div>
+      <div class="wrap" role="status" aria-live="polite">
+        <div class="box"></div>
+        <div class="track"><div class="bar"></div></div>
         <div class="msg"></div>
       </div>
     `;
