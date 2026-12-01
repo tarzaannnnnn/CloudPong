@@ -11,7 +11,7 @@ services:
             - 443:443/tcp
         volumes:
             - frontend-files:/www:ro
-            - shared-static_files:/app/media:rw
+            - shared-static_files:/app/media:ro
         networks:
             42network:
                 aliases:

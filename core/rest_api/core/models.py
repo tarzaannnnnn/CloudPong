@@ -4,6 +4,7 @@ from django.core.validators import RegexValidator
 
 
 class User(AbstractUser):
+    email = models.EmailField(unique=True)
     phone_number = models.CharField(
         max_length=15,
         blank=True,
@@ -17,15 +18,12 @@ class User(AbstractUser):
         upload_to='profile_pics/',
         blank=True,
         null=True,
-        default='profile_pics/default.png'
     )
     is_2fa_enabled = models.BooleanField(default=False)
     total_games = models.IntegerField(default=0)
     wins = models.IntegerField(default=0)
     losses = models.IntegerField(default=0)
     draws = models.IntegerField(default=0)
-    oauth_42_id = models.CharField(max_length=50, unique=True, null=True, blank=True)
-    oauth_google_id = models.CharField(max_length=255, unique=True, null=True, blank=True)
 
     objects = UserManager()
 
@@ -72,7 +70,7 @@ class Friendship(models.Model):
 
     class Meta:
         unique_together = ('user', 'friend')
-        
+
     def __str__(self):
         return f"{self.user.username} is friends with {self.friend.username}"
 
@@ -82,19 +80,64 @@ class UserBlock(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='blocking')
     blocked_user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='blocked_by')
     created_at = models.DateTimeField(auto_now_add=True)
-    
+
     class Meta:
         unique_together = ('user', 'blocked_user')
-        
+
     def __str__(self):
         return f"{self.user.username} blocked {self.blocked_user.username}"
 
 
 class Game(models.Model):
+    STATUS_CHOICES = (
+        ('waiting', 'Waiting'),
+        ('in_progress', 'In Progress'),
+        ('finished', 'Finished'),
+        ('cancelled', 'Cancelled'),
+    )
+    MODE_CHOICES = (
+        ('online', 'Online'),
+        ('local', 'Local'),
+        ('ai', 'AI'),
+        ('tournament', 'Tournament'),
+    )
     players = models.ManyToManyField(User, related_name='games')
-    winner = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True, related_name='won_games')
+    winner = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='won_games')
+    player1_score = models.IntegerField(default=0)
+    player2_score = models.IntegerField(default=0)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='finished')
+    game_mode = models.CharField(max_length=20, choices=MODE_CHOICES, default='online')
+    room_id = models.CharField(max_length=64, blank=True, null=True)
     start_time = models.DateTimeField(auto_now_add=True)
     end_time = models.DateTimeField(null=True, blank=True)
+
+
+class Tournament(models.Model):
+    STATUS_CHOICES = (
+        ('in_progress', 'In Progress'),
+        ('completed', 'Completed'),
+    )
+    name = models.CharField(max_length=100, default='CloudPong Cup')
+    creator = models.ForeignKey(User, on_delete=models.CASCADE, related_name='created_tournaments')
+    players = models.JSONField(default=list)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='in_progress')
+    winner = models.CharField(max_length=100, blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class TournamentMatch(models.Model):
+    STATUS_CHOICES = (
+        ('pending', 'Pending'),
+        ('completed', 'Completed'),
+    )
+    tournament = models.ForeignKey(Tournament, on_delete=models.CASCADE, related_name='matches')
+    round_name = models.CharField(max_length=32)
+    player1_name = models.CharField(max_length=100)
+    player2_name = models.CharField(max_length=100)
+    player1_score = models.IntegerField(default=0)
+    player2_score = models.IntegerField(default=0)
+    winner_name = models.CharField(max_length=100, blank=True, null=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
 
 
 class Message(models.Model):

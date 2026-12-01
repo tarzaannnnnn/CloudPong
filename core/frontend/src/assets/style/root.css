@@ -1,4 +1,6 @@
+@import './variables.css';
+
 :root {
-    --tournament-gradient-start: #4a148c;
-    --tournament-gradient-end: #311b92;
-} 
+    --tournament-gradient-start: var(--primary-blue);
+    --tournament-gradient-end: var(--dead-blue);
+}

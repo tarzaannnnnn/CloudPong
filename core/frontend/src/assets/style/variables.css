@@ -3,9 +3,9 @@
     --secondary-blue: rgb(40, 105, 161);
     --secondary-blue-off: rgba(56, 128, 255, 0.278);
     --primary-success: rgb(34, 189, 79);
-    --socondry-success:rgba(103, 201, 131, 0.963);
+    --socondry-success: rgba(103, 201, 131, 0.963);
     --primary-danger: rgb(220, 53, 69);
-    --primary-warning:rgb(220, 181, 53);
+    --primary-warning: rgb(220, 181, 53);
     --socondry-warning: rgba(220, 181, 53, 0.372);
     --primary-black: rgba(0, 0, 0, 0.8);
     --socondry-black: rgb(138, 146, 160);
@@ -13,14 +13,22 @@
     --font-color-primary: rgb(255, 255, 255);
     --font-color-secondry: rgb(138, 146, 160);
     --font-color-third: rgb(5, 0, 38);
-    --alive-blue:rgb(135, 205, 234);
+    --alive-blue: rgb(135, 205, 234);
     --white: rgb(255, 255, 255);
     --black: rgb(0, 0, 0);
     --gray: rgb(138, 146, 160);
-    --secondry-gray : rgba(217, 217, 217, 0.264);
+    --secondry-gray: rgba(217, 217, 217, 0.264);
     --primary-font: "Righteous", sans-serif;
+    --secondary-font: "ABeeZee", sans-serif;
     --socondry-font: "ABeeZee", sans-serif;
-    --primapry-purpule: rgb(156, 71, 255);
-    --background-yallow: rgb(255, 255, 0);
-    /* --primary-green: rgb(1, 50, 12); */
+
+    /* Unified CloudPong Theme Tokens */
+    --bg-deep: #0e0c28;
+    --bg-mid: #1a2649;
+    --bg-surface: rgba(25, 38, 72, 0.68);
+    --bg-surface-hover: rgba(35, 52, 92, 0.82);
+    --accent-cyan: #87cdea;
+    --accent-blue: #2869a1;
+    --border-glass: rgba(135, 205, 234, 0.24);
+    --shadow-glass: 0 12px 40px rgba(0, 0, 0, 0.38);
 }

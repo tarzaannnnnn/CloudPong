@@ -1,28 +1,28 @@
 /* Tournament specific variables */
 :root {
-    --tournament-gradient-start: #4a148c;
-    --tournament-gradient-end: #311b92;
-    --match-card-bg: rgba(255, 255, 255, 0.1);
-    --match-card-border: rgba(255, 255, 255, 0.2);
-    --match-card-hover: rgba(255, 255, 255, 0.15);
-    --player1-color: #4fc3f7;
-    --player2-color: #ff9800;
-    --player3-color: #4caf50;
-    --player4-color: #f44336;
-    --winner-color: #ffeb3b;
-    --champion-color: #ffd700;
+    --tournament-gradient-start: var(--primary-blue);
+    --tournament-gradient-end: var(--dead-blue);
+    --match-card-bg: rgba(25, 38, 72, 0.68);
+    --match-card-border: rgba(135, 205, 234, 0.24);
+    --match-card-hover: rgba(40, 105, 161, 0.45);
+    --player1-color: #87cdea;
+    --player2-color: #60a5fa;
+    --player3-color: #38bdf8;
+    --player4-color: #818cf8;
+    --winner-color: #87cdea;
+    --champion-color: #fbbf24;
 }
 
 .tournament-page {
     width: 100%;
     min-height: 100vh;
-    background: linear-gradient(135deg, var(--tournament-gradient-start), var(--tournament-gradient-end));
+    background: radial-gradient(farthest-corner at 30% 80%, var(--primary-blue), var(--dead-blue));
     display: flex;
     flex-direction: column;
     align-items: center;
     padding: 2rem;
-    color: white;
-    font-family: 'Poppins', sans-serif;
+    color: var(--white);
+    font-family: var(--secondary-font);
 }
 
 .container {

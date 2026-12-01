@@ -1,17 +1,15 @@
 /* Base Styles */
-@import url('https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:wght@400;700&display=swap');
-
 :host {
   display: block;
   width: 100%;
-  --primary-color: #ff5252;
-  --secondary-color: #ffeb3b;
-  --accent-color: #2196f3;
-  --dark-color: #212121;
-  --light-color: #f5f5f5;
-  --burst-color: #ffa726;
+  --primary-color: var(--alive-blue);
+  --secondary-color: var(--secondary-blue);
+  --accent-color: var(--alive-blue);
+  --dark-color: var(--primary-blue);
+  --light-color: var(--white);
+  --burst-color: var(--alive-blue);
   --comic-font: var(--primary-font);
-  --body-font: var(--socondry-font);
+  --body-font: var(--secondary-font);
 }
 
 * {
@@ -22,8 +20,8 @@
 
 .about-page {
   font-family: var(--body-font);
-  background-color: var(--secondary-blue);
-  color: var(--dark-color);
+  background: radial-gradient(farthest-corner at 30% 80%, var(--primary-blue), var(--dead-blue));
+  color: var(--white);
   position: relative;
   overflow: hidden;
   min-height: 100vh;

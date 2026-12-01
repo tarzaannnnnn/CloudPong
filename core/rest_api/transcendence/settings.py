@@ -7,9 +7,13 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 SECRET_KEY = config('DJANGO_SECRET_KEY')
 
-DEBUG = config('DEBUG', default=True, cast=bool)
+DEBUG = config('DEBUG', default=False, cast=bool)
 
-ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'nginx', 'unpkg.com']
+ALLOWED_HOSTS = [
+    h.strip()
+    for h in config('ALLOWED_HOSTS', default='localhost,127.0.0.1,nginx').split(',')
+    if h.strip()
+]
 
 APPEND_SLASH = False
 
@@ -82,47 +86,43 @@ CHANNEL_LAYERS = {
     },
 }
 
-
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'core.authentication.CookieJWTAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': '60/minute',
+        'user': '240/minute',
+        'login': '10/minute',
+        'otp': '10/hour',
+    },
 }
-
-OAUTH_42_CLIENT_ID = config('API_42_CLIENT_ID')
-OAUTH_42_CLIENT_SECRET = config('API_42_CLIENT_SECRET')
-OAUTH_42_REDIRECT_URI = config('API_42_REDIRECT_URI')
-OAUTH_42_AUTH_URL = config('API_42_AUTH_URL')
-OAUTH_42_TOKEN_URL = config('API_42_TOKEN_URL')
-OAUTH_42_USERINFO_URL = config('API_42_USERINFO_URL')
-
-OAUTH_GOOGLE_CLIENT_ID = config('API_GOOGLE_CLIENT_ID')
-OAUTH_GOOGLE_CLIENT_SECRET = config('API_GOOGLE_CLIENT_SECRET')
-OAUTH_GOOGLE_REDIRECT_URI = config('API_GOOGLE_REDIRECT_URI')
-OAUTH_GOOGLE_AUTH_URL = config('API_GOOGLE_AUTH_URL')
-OAUTH_GOOGLE_TOKEN_URL = config('API_GOOGLE_TOKEN_URL')
-OAUTH_GOOGLE_USERINFO_URL = config('API_GOOGLE_USERINFO_URL')
-
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SECURE_SSL_REDIRECT = False
 USE_X_FORWARDED_HOST = True
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
 
-EMAIL_BACKEND =  'core.email_backend.CustomEmailBackend'
-EMAIL_HOST = config('EMAIL_HOST')
-EMAIL_PORT = config('EMAIL_PORT', cast=int)
+EMAIL_BACKEND = 'core.email_backend.CustomEmailBackend'
+EMAIL_HOST = config('EMAIL_HOST', default='smtp.gmail.com')
+EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
 EMAIL_USE_TLS = True
-EMAIL_HOST_USER = config('EMAIL_HOST_USER')
-EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD')
-DEFAULT_FROM_EMAIL = config('EMAIL_HOST_USER')
+EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
+DEFAULT_FROM_EMAIL = EMAIL_HOST_USER or 'noreply@cloudpong.local'
 
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(hours=1),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
-    'ROTATE_REFRESH_TOKENS': False,
+    'ROTATE_REFRESH_TOKENS': True,
     'BLACKLIST_AFTER_ROTATION': True,
     'UPDATE_LAST_LOGIN': True,
     'ALGORITHM': 'HS256',
@@ -136,14 +136,18 @@ SIMPLE_JWT = {
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
-    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator', 'OPTIONS': {'min_length': 8}},
     {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
 
-CORS_ALLOWED_ORIGINS = ['https://localhost', 'http://localhost', 'wss://localhost', 'ws://localhost']
+CORS_ALLOWED_ORIGINS = [
+    o.strip()
+    for o in config('CORS_ALLOWED_ORIGINS', default='https://localhost,https://127.0.0.1').split(',')
+    if o.strip()
+]
 CORS_ALLOW_CREDENTIALS = True
-CORS_ALLOW_ALL_ORIGINS = True 
+CORS_ALLOW_ALL_ORIGINS = False
 
 CORS_ALLOW_HEADERS = [
     'accept',
@@ -161,10 +165,10 @@ CORS_ALLOW_HEADERS = [
     'sec-websocket-extensions',
 ]
 
-CSRF_TRUSTED_ORIGINS = ['https://localhost', 'http://localhost']
-CSRF_COOKIE_SECURE = True
-CSRF_COOKIE_HTTPONLY = True
-SESSION_COOKIE_SECURE = True
+CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
+CSRF_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_HTTPONLY = False
+SESSION_COOKIE_SECURE = not DEBUG
 
 LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'UTC'

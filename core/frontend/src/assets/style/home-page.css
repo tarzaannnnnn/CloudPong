@@ -115,19 +115,20 @@ img {
 }
 
 .grid-item:nth-child(1) {
-    background-image: linear-gradient(256deg, #FFB422 0%, rgba(238, 210, 14, 0.5) 100%), url("../images/noise.png");
-    backdrop-filter: blur(10px);
+    background-image: linear-gradient(135deg, rgba(40, 105, 161, 0.72) 0%, rgba(14, 12, 40, 0.85) 100%);
+    border: 1px solid var(--border-glass);
+    backdrop-filter: blur(12px);
 }
 
 .grid-item:nth-child(1):hover {
-    background-image: linear-gradient(94deg, rgba(255, 180, 34, 0.80) -11.69%, rgba(238, 210, 14, 0.50) 71.23%), url("../images/noise.png");
-    backdrop-filter: blur(10px);
+    background-image: linear-gradient(135deg, rgba(135, 205, 234, 0.45) 0%, rgba(40, 105, 161, 0.85) 100%);
+    backdrop-filter: blur(12px);
 }
 
 .grid-item:nth-child(2) {
-    background-image: linear-gradient(261deg, #9c39ff 1.77%, rgba(156, 57, 255, 0.534) 120.78%), url("../images/noise.png");
-    backdrop-filter: blur(10px);
-    /* transition: all 1s ease-in-out; */
+    background-image: linear-gradient(135deg, rgba(35, 52, 84, 0.78) 0%, rgba(14, 12, 40, 0.88) 100%);
+    border: 1px solid var(--border-glass);
+    backdrop-filter: blur(12px);
 }
 
 .grid-item:nth-child(2)::after {

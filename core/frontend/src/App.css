@@ -1,24 +1,24 @@
-/* 
-* This file contains the global styles for the application.
-* Please refer to the comments within the code for specific details on each style.
-*/
+@import '../src/assets/style/normalize.css';
+@import url('https://fonts.googleapis.com/css2?family=ABeeZee&family=Righteous&display=swap');
+@import '../src/assets/style/variables.css';
 
-@import '../src/assets/style/normalize.css'; /* Importing the normalize.css file to reset the default browser styles */
-@import url('https://fonts.googleapis.com/css2?family=Righteous&display=swap'); /* Importing the Righteous font from Google Fonts */
-@import url('https://fonts.googleapis.com/css2?family=ABeeZee&family=Righteous&display=swap'); /* Importing the ABeeZee font from Google Fonts */
-@import '../src/assets/style/variables.css'; /* Importing the variables.css file to use the global variables */
-*{
-    margin: 0 !important;
-    padding: 0 !important;
-    box-sizing: border-box !important;
-   
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
 }
 
-#app{
+body {
+    font-family: var(--secondary-font);
+    color: var(--font-color-primary);
+    background-color: var(--bg-deep);
+}
+
+#app {
     display: flex;
     justify-content: center;
     align-items: center;
-    height: 100vh;
+    min-height: 100vh;
     width: 100vw;
     background-image: radial-gradient(
         farthest-corner at 30% 80%,
@@ -27,7 +27,6 @@
     );
 }
 
-/* Special styling for user profile pages */
 body[data-route="/users"] #app,
 body[data-route^="/users/"] #app {
     display: flex;
@@ -42,12 +41,7 @@ body[data-route^="/users/"] #app {
 }
 
 .shadow {
-    -webkit-box-shadow: 54.7px 46.9px 60.7px -30px rgba(0, 0, 0, 0.025), 126px 108px 270px -30px rgba(0, 0, 0, 0.06);
-    /* Safari 3-4, iOS 4.0.2 - 4.2, Android 2.3+ */
-    -moz-box-shadow: 54.7px 46.9px 60.7px -30px rgba(0, 0, 0, 0.025), 126px 108px 270px -30px rgba(0, 0, 0, 0.06);
-    /* Firefox 3.5 - 3.6 */
-    box-shadow: 54.7px 46.9px 60.7px -30px rgba(0, 0, 0, 0.025), 126px 108px 270px -30px rgba(0, 0, 0, 0.06);
-    /* Opera 10.5, IE 9, Firefox 4+, Chrome 6+, iOS 5 */
+    box-shadow: var(--shadow-glass);
 }
 
 signup-page {
@@ -58,23 +52,20 @@ img {
     width: 100%;
     height: 100%;
     object-fit: contain;
-    -webkit-user-drag: none !important;
+    -webkit-user-drag: none;
 }
 
 .container {
-    width: 1695px !important;
-    height: 100% !important;
-    margin: auto !important;
-    position: absolute !important;
-    inset: 0 !important;
-    z-index: 2 !important;
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: space-between !important;
-    align-items: stretch !important;
-    padding-block: 2rem !important;
-    border: 1px solid rgb(255, 0, 217) !important;
-    background-color: blue;
+    width: min(1695px, 96vw);
+    height: 100%;
+    margin: auto;
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: stretch;
+    padding-block: 2rem;
 }
 
 @media screen and (max-width: 768px) {

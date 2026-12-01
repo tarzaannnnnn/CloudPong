@@ -1,4 +1,5 @@
 import appState from "../services/State.js";
+import { apiFetch } from "../services/API.js";
 
 let template = document.createElement("template");
 template.innerHTML = /*html*/ `
@@ -23,11 +24,10 @@ template.innerHTML = /*html*/ `
               <div class="form-field">
                 <label for="password">Password</label>
                 <input type="password" class="password" id="password" name="password" 
-                       placeholder="Password" autocomplete="current-password" required minlength="10" 
+                       placeholder="Password" autocomplete="current-password" required minlength="8" 
                        aria-describedby="password-error">
-                <p class="error" id="password-error" hidden>Password must be at least 10 characters long.</p>
+                <p class="error" id="password-error" hidden>Password must be at least 8 characters long.</p>
               </div>
-              <p class="password_forget"><a href="/forgot-password">Forgot password?</a></p>
               <div class="form-field">
                 <button class="btn_submit" type="submit">
                   <span class="btn-text">Login</span>
@@ -41,15 +41,6 @@ template.innerHTML = /*html*/ `
         </div>
       </form>
       <div class="form-footer">
-        <p>Or sign in with</p>
-        <div class="remote-login">
-            <button class="btn_42Network" role="button">
-               <img class="img_btn" src="/src/assets/images/42_logo.svg" alt="42 Network"/>
-            </button>
-            <button class="btn_google" role="button">
-              <img class="img_btn" src="/src/assets/images/white-google-logo.png" alt="Google"/>
-            </button>
-        </div>
         <div class="signup">
           <p>
             <router-link to="/signup" kind="route">
@@ -199,36 +190,27 @@ class LoginPage extends HTMLElement {
           password: form.querySelector("#password").value,
         };
 
-        const response = await fetch('https://localhost/api/auth/login/', {
+        const response = await apiFetch('/api/auth/login/', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-          },
           body: JSON.stringify(userData),
-          credentials: 'include',
         });
 
         if (!response.ok) {
-          const errorText = await response.text();
-          throw new Error(`Login failed: ${errorText}`);
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.error || errorData.detail || 'Invalid credentials');
         }
 
         const data = await response.json();
-        console.log('Form login response:', data);
 
-	if (data.status === '2fa_required') {
-	  localStorage.setItem('temporary_token', data.temporary_token);
-	  console.log('Temporary token stored:', data.temporary_token);
-	  this.showMessage("2FA required. Redirecting to verification...", "info");
-	  appState.currentPage = '/tfa';
-	  window.dispatchEvent(new CustomEvent('stateChanged', { detail: { value: '/tfa' } }));
+        if (data.status === '2fa_required') {
+          sessionStorage.setItem('tfa_pending', '1');
+          this.showMessage("2FA required. Redirecting to verification...", "info");
+          appState.currentPage = '/tfa';
         } else {
-          LoginPage.storeTokens(data.refresh, data.access);
+          sessionStorage.removeItem('tfa_pending');
           this.showMessage("Login successful! Redirecting...", "success");
           form.reset();
           appState.currentPage = '/home';
-          window.dispatchEvent(new CustomEvent('stateChanged', { detail: { value: '/home' } }));
         }
       } catch (error) {
         console.error('Form login error:', error);

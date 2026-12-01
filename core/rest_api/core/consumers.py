@@ -1,207 +1,445 @@
+import asyncio
+from http.cookies import SimpleCookie
 import json
-import urllib.parse
-import traceback
-from channels.generic.websocket import AsyncWebsocketConsumer
-from channels.db import database_sync_to_async
-from .models import Message, User
-from rest_framework_simplejwt.tokens import AccessToken
 import logging
+import random
+import uuid
+from urllib.parse import parse_qs
+
+from channels.db import database_sync_to_async
+from channels.generic.websocket import AsyncWebsocketConsumer
+from django.db.models import Q
+from django.utils import timezone
+from rest_framework_simplejwt.tokens import AccessToken
+
+from .models import Game, Message, User, UserBlock
 
 logger = logging.getLogger(__name__)
 
+
+async def authenticate_ws_scope(scope):
+    """Extract and validate JWT from HttpOnly access_token cookie (or query fallback).
+    Rejects 2fa_pending tokens.
+    """
+    raw_token = None
+    headers = dict(scope.get('headers', []))
+    cookie_header = headers.get(b'cookie', b'').decode('utf-8', errors='ignore')
+    if cookie_header:
+        cookies = SimpleCookie()
+        cookies.load(cookie_header)
+        if 'access_token' in cookies:
+            raw_token = cookies['access_token'].value
+
+    if not raw_token:
+        query_string = scope.get('query_string', b'').decode('utf-8', errors='ignore')
+        params = parse_qs(query_string)
+        raw_token = params.get('token', [None])[0]
+
+    if not raw_token:
+        return None
+
+    try:
+        token = AccessToken(raw_token)
+        if token.get('2fa_pending'):
+            return None
+        user_id = token['user_id']
+        return await database_sync_to_async(User.objects.get)(id=user_id)
+    except Exception:
+        return None
+
+
+@database_sync_to_async
+def is_blocked_between(user1_id, user2_id):
+    return UserBlock.objects.filter(
+        (Q(user_id=user1_id) & Q(blocked_user_id=user2_id))
+        | (Q(user_id=user2_id) & Q(blocked_user_id=user1_id))
+    ).exists()
+
+
 class ChatConsumer(AsyncWebsocketConsumer):
     async def connect(self):
-        try:
-            self.room_name = self.scope['url_route']['kwargs']['room_name']
-            self.room_group_name = f'chat_{self.room_name}'
-            
-            logger.info(f"WebSocket connection attempt to room: {self.room_name}")
-            
-            query_string = self.scope.get('query_string', b'').decode('utf-8')
-            query_params = dict(urllib.parse.parse_qsl(query_string))
-            token = query_params.get("token", "")
-            
-            if token:
-                try:
-                    decoded_token = AccessToken(token)
-                    user_id = decoded_token['user_id']
-                    
-                    self.scope['user_id'] = user_id
-                    self.user_id = user_id
-                    
-                    await self.channel_layer.group_add(self.room_group_name, self.channel_name)
-                    await self.accept()
-                    
-                    logger.info(f"WebSocket connection accepted for user {user_id} in room {self.room_name}")
-                    
-                    try:
-                        user = await self.get_user_by_id(user_id)
-                        username = user.username if user else 'Unknown'
-                    except Exception as user_error:
-                        logger.error(f"Error getting user info: {str(user_error)}")
-                        username = 'Unknown'
-                    
-                    await self.send(text_data=json.dumps({
-                        'message': 'Connected to chat server',
-                        'status': 'connected',
-                        'room': self.room_name,
-                        'user_id': user_id,
-                        'username': username
-                    }))
-                    
-                except Exception as auth_error:
-                    logger.error(f"Token authentication error: {str(auth_error)}")
-                    logger.error(traceback.format_exc())
-                    await self.close(code=4001)  # Authentication Failed
-            else:
-                logger.error("No token provided in WebSocket connection")
-                await self.close(code=4001)  # Authentication Failed
-        except Exception as e:
-            logger.error(f"Unexpected error in WebSocket connect: {str(e)}")
-            logger.error(traceback.format_exc())
-            await self.close(code=1011)  # Internal Error
+        self.user = await authenticate_ws_scope(self.scope)
+        if not self.user:
+            await self.close(code=4001)
+            return
 
+        self.room_name = self.scope['url_route']['kwargs']['room_name']
+        parts = self.room_name.split('_')
+        if self.user.username not in parts or len(parts) < 2:
+            await self.close(code=4003)
+            return
+
+        self.room_group_name = f"chat_{self.room_name}"
+        await self.channel_layer.group_add(self.room_group_name, self.channel_name)
+        await self.accept()
 
     async def disconnect(self, close_code):
-        await self.channel_layer.group_discard(self.room_group_name, self.channel_name)
-        logger.info(f"User disconnected from room {self.room_name}")
+        if hasattr(self, 'room_group_name'):
+            await self.channel_layer.group_discard(self.room_group_name, self.channel_name)
 
     async def receive(self, text_data):
         try:
             data = json.loads(text_data)
-            message = data.get('message')
-            
-            if not message:
-                logger.error("Received message with no content")
-                await self.send(text_data=json.dumps({
-                    'error': 'Message content is required',
-                    'status': 'error'
-                }))
-                return
-                
-            sender_id = getattr(self, 'user_id', None) or data.get('sender_id')
-            if not sender_id:
-                logger.error("No sender ID available")
-                await self.send(text_data=json.dumps({
-                    'error': 'Sender ID is required',
-                    'status': 'error'
-                }))
-                return
-                
-            recipient_id = data.get('recipient_id')
-            if not recipient_id:
-                logger.error(f"No recipient_id provided in message data")
-            
-            if not recipient_id:
-                logger.error(f"No recipient_id could be determined for message in room {self.room_name}")
-                await self.send(text_data=json.dumps({
-                    'error': 'No recipient specified',
-                    'status': 'error'
-                }))
-                return
-            
-            logger.info(f"Processing message in room {self.room_name} from {sender_id} to {recipient_id}")
-            
-            try:
-                message_obj = await database_sync_to_async(Message.objects.create)(
-                    sender_id=sender_id,
-                    recipient_id=recipient_id,
-                    content=message,
-                    is_emoji=data.get('is_emoji', False)
-                )
-                
-                timestamp = await database_sync_to_async(lambda: message_obj.timestamp.isoformat())()
-                message_id = await database_sync_to_async(lambda: message_obj.id)()
-                
-                logger.info(f"Message saved to database with ID: {message_id}")
-                
-                sender = await self.get_user_by_id(sender_id)
-                sender_username = await database_sync_to_async(lambda: sender.username if sender else 'Unknown')()
-                
-                await self.channel_layer.group_send(
-                    self.room_group_name,
-                    {
-                        'type': 'chat_message',
-                        'message': message,
-                        'message_id': message_id,
-                        'sender_id': sender_id,
-                        'sender_username': sender_username,
-                        'recipient_id': recipient_id,
-                        'timestamp': timestamp,
-                        'is_emoji': data.get('is_emoji', False)
-                    }
-                )
-                
-                await self.send(text_data=json.dumps({
-                    'status': 'sent',
-                    'message_id': message_id,
-                }))
-            except Exception as db_error:
-                logger.error(f"Database error when saving message: {str(db_error)}")
-                logger.error(traceback.format_exc())
-                await self.send(text_data=json.dumps({
-                    'error': 'Failed to save message',
-                    'status': 'error'
-                }))
-            
-            logger.info(f"Message sent in room {self.room_name}: {message[:20]}...")
-            
-        except Exception as e:
-            logger.error(f"Error in WebSocket receive: {str(e)}")
-            logger.error(traceback.format_exc())
-            await self.send(text_data=json.dumps({
-                'error': str(e),
-                'status': 'error'
-            }))
-    
-    @database_sync_to_async
-    def get_user_by_id(self, user_id):
-        """Get user by ID from database"""
-        try:
-            return User.objects.get(id=user_id)
-        except User.DoesNotExist:
-            logger.error(f"User with ID {user_id} not found")
-            return None
-        except Exception as e:
-            logger.error(f"Error retrieving user {user_id}: {str(e)}")
-            return None
+        except json.JSONDecodeError:
+            return
+
+        msg_type = data.get('type', 'chat_message')
+        recipient_id = data.get('recipient_id')
+        if not recipient_id:
+            return
+
+        recipient = await database_sync_to_async(User.objects.filter(id=recipient_id).first)()
+        if not recipient:
+            await self.send(text_data=json.dumps({'error': 'Recipient not found'}))
+            return
+
+        if await is_blocked_between(self.user.id, recipient.id):
+            await self.send(text_data=json.dumps({'error': 'Messaging is blocked between these users'}))
+            return
+
+        if msg_type == 'game_invite':
+            room_id = str(data.get('room_id') or f"invite_{uuid.uuid4().hex[:10]}")
+            await self.channel_layer.group_send(
+                self.room_group_name,
+                {
+                    'type': 'chat_message',
+                    'message_type': 'game_invite',
+                    'room_id': room_id,
+                    'message': f"{self.user.username} invited you to a Pong match!",
+                    'sender_id': self.user.id,
+                    'sender_username': self.user.username,
+                    'recipient_id': recipient.id,
+                    'timestamp': timezone.now().isoformat(),
+                    'is_emoji': False,
+                },
+            )
+            return
+
+        message_text = str(data.get('message', '')).strip()
+        if not message_text or len(message_text) > 200:
+            await self.send(text_data=json.dumps({'error': 'Message must be 1-200 characters'}))
+            return
+
+        is_emoji = bool(data.get('is_emoji', False))
+        saved_msg = await self.save_message(self.user.id, recipient.id, message_text, is_emoji)
+
+        await self.channel_layer.group_send(
+            self.room_group_name,
+            {
+                'type': 'chat_message',
+                'message_type': 'chat_message',
+                'message': message_text,
+                'sender_id': self.user.id,
+                'sender_username': self.user.username,
+                'recipient_id': recipient.id,
+                'timestamp': saved_msg.timestamp.isoformat(),
+                'is_emoji': is_emoji,
+            },
+        )
 
     async def chat_message(self, event):
-        """Send message to WebSocket when received from group"""
-        try:
-            message_data = {
-                'type': 'chat_message',
-                'message': event['message'],
-                'sender_id': event['sender_id'],
-                'recipient_id': event['recipient_id'],
-                'timestamp': event['timestamp'],
-                'is_emoji': event['is_emoji']
-            }
-            
-            if 'message_id' in event:
-                message_data['message_id'] = event['message_id']
-            if 'sender_username' in event:
-                message_data['sender_username'] = event['sender_username']
-                
-            await self.send(text_data=json.dumps(message_data))
-            
-            logger.info(f"Message broadcast to client in room {self.room_name}")
-        except Exception as e:
-            logger.error(f"Error broadcasting message: {str(e)}")
-            logger.error(traceback.format_exc())
+        await self.send(text_data=json.dumps({
+            'type': event.get('message_type', 'chat_message'),
+            'room_id': event.get('room_id'),
+            'message': event['message'],
+            'sender_id': event['sender_id'],
+            'sender_username': event.get('sender_username'),
+            'recipient_id': event['recipient_id'],
+            'timestamp': event['timestamp'],
+            'is_emoji': event['is_emoji'],
+        }))
 
     @database_sync_to_async
-    def get_user(self, username):
-        try:
-            return User.objects.get(username=username)
-        except User.DoesNotExist:
-            return None
-            
-    @database_sync_to_async
-    def save_message(self, sender, recipient, content, is_emoji):
+    def save_message(self, sender_id, recipient_id, content, is_emoji):
         return Message.objects.create(
-            sender=sender,
-            recipient=recipient,
+            sender_id=sender_id,
+            recipient_id=recipient_id,
             content=content,
-            is_emoji=is_emoji
+            is_emoji=is_emoji,
         )
+
+
+# --- Online Matchmaking & Server-Authoritative Pong ---
+
+_matchmaking_lock = asyncio.Lock()
+_matchmaking_queue = []  # list of (user_id, username, channel_name)
+
+
+class MatchmakingConsumer(AsyncWebsocketConsumer):
+    async def connect(self):
+        self.user = await authenticate_ws_scope(self.scope)
+        if not self.user:
+            await self.close(code=4001)
+            return
+        await self.accept()
+
+        matched = None
+        async with _matchmaking_lock:
+            # Remove stale entry for same user
+            _matchmaking_queue[:] = [item for item in _matchmaking_queue if item[0] != self.user.id]
+            if _matchmaking_queue:
+                matched = _matchmaking_queue.pop(0)
+            else:
+                _matchmaking_queue.append((self.user.id, self.user.username, self.channel_name))
+
+        if matched:
+            opp_id, opp_username, opp_channel = matched
+            room_id = f"match_{uuid.uuid4().hex[:12]}"
+            await self.create_game_record(room_id, opp_id, self.user.id)
+            await self.channel_layer.send(
+                opp_channel,
+                {
+                    'type': 'match_found',
+                    'room_id': room_id,
+                    'opponent': self.user.username,
+                    'side': 'left',
+                },
+            )
+            await self.send(text_data=json.dumps({
+                'type': 'match_found',
+                'room_id': room_id,
+                'opponent': opp_username,
+                'side': 'right',
+            }))
+        else:
+            await self.send(text_data=json.dumps({'type': 'waiting'}))
+
+    async def disconnect(self, close_code):
+        if hasattr(self, 'user') and self.user:
+            async with _matchmaking_lock:
+                _matchmaking_queue[:] = [item for item in _matchmaking_queue if item[0] != self.user.id]
+
+    async def match_found(self, event):
+        await self.send(text_data=json.dumps({
+            'type': 'match_found',
+            'room_id': event['room_id'],
+            'opponent': event['opponent'],
+            'side': event['side'],
+        }))
+
+    @database_sync_to_async
+    def create_game_record(self, room_id, p1_id, p2_id):
+        game = Game.objects.create(room_id=room_id, status='waiting', game_mode='online')
+        game.players.add(p1_id, p2_id)
+        return game
+
+
+_game_rooms = {}  # room_id -> dict state
+_game_rooms_lock = asyncio.Lock()
+
+CANVAS_W = 800
+CANVAS_H = 500
+PADDLE_W = 14
+PADDLE_H = 100
+PADDLE_SPEED = 7
+BALL_R = 8
+WIN_SCORE = 5
+
+
+class GameConsumer(AsyncWebsocketConsumer):
+    async def connect(self):
+        self.user = await authenticate_ws_scope(self.scope)
+        if not self.user:
+            await self.close(code=4001)
+            return
+
+        self.room_id = self.scope['url_route']['kwargs']['room_id']
+        self.group_name = f"pong_{self.room_id}"
+        await self.channel_layer.group_add(self.group_name, self.channel_name)
+        await self.accept()
+
+        async with _game_rooms_lock:
+            room = _game_rooms.get(self.room_id)
+            if not room:
+                room = {
+                    'players': [],  # [(user_id, username, channel_name)]
+                    'inputs': {},   # user_id -> -1 | 0 | 1
+                    'p1_y': CANVAS_H / 2 - PADDLE_H / 2,
+                    'p2_y': CANVAS_H / 2 - PADDLE_H / 2,
+                    'ball_x': CANVAS_W / 2,
+                    'ball_y': CANVAS_H / 2,
+                    'vx': 5.0 * random.choice([-1, 1]),
+                    'vy': 3.5 * random.choice([-1, 1]),
+                    'score1': 0,
+                    'score2': 0,
+                    'status': 'waiting',
+                    'winner': None,
+                    'task': None,
+                }
+                _game_rooms[self.room_id] = room
+
+            if not any(p[0] == self.user.id for p in room['players']) and len(room['players']) < 2:
+                room['players'].append((self.user.id, self.user.username, self.channel_name))
+                room['inputs'][self.user.id] = 0
+
+            if len(room['players']) == 2 and room['status'] == 'waiting':
+                room['status'] = 'in_progress'
+                room['task'] = asyncio.create_task(self.run_game_loop(self.room_id))
+
+            await self.broadcast_state(room)
+
+    async def disconnect(self, close_code):
+        if hasattr(self, 'group_name'):
+            await self.channel_layer.group_discard(self.group_name, self.channel_name)
+
+        if not hasattr(self, 'room_id') or not hasattr(self, 'user') or not self.user:
+            return
+
+        async with _game_rooms_lock:
+            room = _game_rooms.get(self.room_id)
+            if not room:
+                return
+            remaining = [p for p in room['players'] if p[0] != self.user.id]
+            if room['status'] == 'in_progress' and len(remaining) == 1:
+                winner_id, winner_name, _ = remaining[0]
+                loser_id = self.user.id
+                room['status'] = 'finished'
+                room['winner'] = winner_name
+                if room['task']:
+                    room['task'].cancel()
+                await self.persist_result(
+                    self.room_id, room['players'], winner_id, loser_id, room['score1'], room['score2']
+                )
+                await self.broadcast_state(room)
+            if len(remaining) == 0:
+                if room['task']:
+                    room['task'].cancel()
+                _game_rooms.pop(self.room_id, None)
+
+    async def receive(self, text_data):
+        try:
+            data = json.loads(text_data)
+        except json.JSONDecodeError:
+            return
+
+        if data.get('type') == 'paddle_move':
+            direction = data.get('direction', 0)
+            if direction not in (-1, 0, 1):
+                direction = 0
+            room = _game_rooms.get(self.room_id)
+            if room and self.user.id in room['inputs']:
+                room['inputs'][self.user.id] = direction
+
+    async def broadcast_state(self, room):
+        p1 = room['players'][0][1] if len(room['players']) > 0 else 'Waiting...'
+        p2 = room['players'][1][1] if len(room['players']) > 1 else 'Waiting...'
+        await self.channel_layer.group_send(
+            self.group_name,
+            {
+                'type': 'game_state',
+                'payload': {
+                    'type': 'game_state',
+                    'status': room['status'],
+                    'player1': p1,
+                    'player2': p2,
+                    'p1_y': room['p1_y'],
+                    'p2_y': room['p2_y'],
+                    'ball_x': room['ball_x'],
+                    'ball_y': room['ball_y'],
+                    'score1': room['score1'],
+                    'score2': room['score2'],
+                    'winner': room['winner'],
+                },
+            },
+        )
+
+    async def game_state(self, event):
+        await self.send(text_data=json.dumps(event['payload']))
+
+    async def run_game_loop(self, room_id):
+        try:
+            while True:
+                await asyncio.sleep(1 / 60)
+                room = _game_rooms.get(room_id)
+                if not room or room['status'] != 'in_progress' or len(room['players']) < 2:
+                    break
+
+                p1_id = room['players'][0][0]
+                p2_id = room['players'][1][0]
+
+                room['p1_y'] = max(0, min(CANVAS_H - PADDLE_H, room['p1_y'] + room['inputs'].get(p1_id, 0) * PADDLE_SPEED))
+                room['p2_y'] = max(0, min(CANVAS_H - PADDLE_H, room['p2_y'] + room['inputs'].get(p2_id, 0) * PADDLE_SPEED))
+
+                room['ball_x'] += room['vx']
+                room['ball_y'] += room['vy']
+
+                if room['ball_y'] - BALL_R <= 0:
+                    room['ball_y'] = BALL_R
+                    room['vy'] = abs(room['vy'])
+                elif room['ball_y'] + BALL_R >= CANVAS_H:
+                    room['ball_y'] = CANVAS_H - BALL_R
+                    room['vy'] = -abs(room['vy'])
+
+                # Left paddle collision
+                if room['ball_x'] - BALL_R <= 20 + PADDLE_W and room['vx'] < 0:
+                    if room['p1_y'] <= room['ball_y'] <= room['p1_y'] + PADDLE_H:
+                        room['ball_x'] = 20 + PADDLE_W + BALL_R
+                        offset = (room['ball_y'] - (room['p1_y'] + PADDLE_H / 2)) / (PADDLE_H / 2)
+                        room['vx'] = min(11.0, abs(room['vx']) * 1.05)
+                        room['vy'] = offset * 6.0
+
+                # Right paddle collision
+                if room['ball_x'] + BALL_R >= CANVAS_W - 20 - PADDLE_W and room['vx'] > 0:
+                    if room['p2_y'] <= room['ball_y'] <= room['p2_y'] + PADDLE_H:
+                        room['ball_x'] = CANVAS_W - 20 - PADDLE_W - BALL_R
+                        offset = (room['ball_y'] - (room['p2_y'] + PADDLE_H / 2)) / (PADDLE_H / 2)
+                        room['vx'] = -min(11.0, abs(room['vx']) * 1.05)
+                        room['vy'] = offset * 6.0
+
+                # Scoring
+                if room['ball_x'] < 0:
+                    room['score2'] += 1
+                    self._reset_ball(room, direction=1)
+                elif room['ball_x'] > CANVAS_W:
+                    room['score1'] += 1
+                    self._reset_ball(room, direction=-1)
+
+                if room['score1'] >= WIN_SCORE or room['score2'] >= WIN_SCORE:
+                    winner_idx = 0 if room['score1'] >= WIN_SCORE else 1
+                    loser_idx = 1 - winner_idx
+                    winner_id, winner_name, _ = room['players'][winner_idx]
+                    loser_id = room['players'][loser_idx][0]
+                    room['status'] = 'finished'
+                    room['winner'] = winner_name
+                    await self.persist_result(
+                        room_id, room['players'], winner_id, loser_id, room['score1'], room['score2']
+                    )
+                    await self.broadcast_state(room)
+                    break
+
+                await self.broadcast_state(room)
+        except asyncio.CancelledError:
+            pass
+
+    @staticmethod
+    def _reset_ball(room, direction):
+        room['ball_x'] = CANVAS_W / 2
+        room['ball_y'] = CANVAS_H / 2
+        room['vx'] = 5.0 * direction
+        room['vy'] = 3.5 * random.choice([-1, 1])
+
+    @database_sync_to_async
+    def persist_result(self, room_id, players, winner_id, loser_id, s1, s2):
+        game = Game.objects.filter(room_id=room_id).first()
+        if not game:
+            game = Game.objects.create(room_id=room_id, game_mode='online')
+            game.players.add(*(p[0] for p in players))
+        if game.status == 'finished':
+            return
+        game.winner_id = winner_id
+        game.player1_score = s1
+        game.player2_score = s2
+        game.status = 'finished'
+        game.end_time = timezone.now()
+        game.save()
+
+        winner = User.objects.filter(id=winner_id).first()
+        loser = User.objects.filter(id=loser_id).first()
+        if winner:
+            winner.total_games += 1
+            winner.wins += 1
+            winner.save(update_fields=['total_games', 'wins'])
+        if loser:
+            loser.total_games += 1
+            loser.losses += 1
+            loser.save(update_fields=['total_games', 'losses'])
