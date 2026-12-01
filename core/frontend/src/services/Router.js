@@ -1,4 +1,5 @@
 import routes from "./routes.js";
+import AuthCheck from "./AuthCheck.js";
 
 const loadingOverlay = document.createElement("div");
 loadingOverlay.className = "global-loading-overlay";
@@ -20,7 +21,10 @@ function navigateTo(url) {
 const routerCore = async () => {
   try {
     const pathname = location.pathname;
-    console.log("Routing for pathname:", pathname);
+    const isAllowed = await AuthCheck.verify();
+    if (!isAllowed) {
+      return;
+    }
 
     const potentialMatches = routes.map(route => {
       const routeParts = route.path.split("/").filter(Boolean);

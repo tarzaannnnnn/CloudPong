@@ -12,7 +12,7 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import AccessToken
 
-from .models import Game, Message, User, UserBlock
+from .models import Game, Message, Tournament, TournamentMatch, User, UserBlock
 
 logger = logging.getLogger(__name__)
 
@@ -159,10 +159,10 @@ class ChatConsumer(AsyncWebsocketConsumer):
         )
 
 
-# --- Online Matchmaking & Server-Authoritative Pong ---
+# --- Server-Authoritative Matchmaking & Multi-Mode Pong Engine ---
 
 _matchmaking_lock = asyncio.Lock()
-_matchmaking_queue = []  # list of (user_id, username, channel_name)
+_matchmaking_queue = []  # [(user_id, username, channel_name)]
 
 
 class MatchmakingConsumer(AsyncWebsocketConsumer):
@@ -175,7 +175,6 @@ class MatchmakingConsumer(AsyncWebsocketConsumer):
 
         matched = None
         async with _matchmaking_lock:
-            # Remove stale entry for same user
             _matchmaking_queue[:] = [item for item in _matchmaking_queue if item[0] != self.user.id]
             if _matchmaking_queue:
                 matched = _matchmaking_queue.pop(0)
@@ -224,16 +223,17 @@ class MatchmakingConsumer(AsyncWebsocketConsumer):
         return game
 
 
-_game_rooms = {}  # room_id -> dict state
+_game_rooms = {}
 _game_rooms_lock = asyncio.Lock()
 
 CANVAS_W = 800
 CANVAS_H = 500
 PADDLE_W = 14
 PADDLE_H = 100
-PADDLE_SPEED = 7
+PADDLE_SPEED = 7.5
 BALL_R = 8
 WIN_SCORE = 5
+AI_SPEEDS = {'easy': 3.8, 'medium': 5.5, 'hard': 7.5}
 
 
 class GameConsumer(AsyncWebsocketConsumer):
@@ -244,6 +244,17 @@ class GameConsumer(AsyncWebsocketConsumer):
             return
 
         self.room_id = self.scope['url_route']['kwargs']['room_id']
+        query_string = self.scope.get('query_string', b'').decode('utf-8', errors='ignore')
+        params = parse_qs(query_string)
+        mode = params.get('mode', ['online'])[0]
+        if mode not in ('online', 'local', 'ai', 'tournament'):
+            mode = 'online'
+        difficulty = params.get('difficulty', ['medium'])[0]
+        if difficulty not in AI_SPEEDS:
+            difficulty = 'medium'
+        tournament_id = params.get('tournament_id', [None])[0]
+        round_name = params.get('round', [None])[0]
+
         self.group_name = f"pong_{self.room_id}"
         await self.channel_layer.group_add(self.group_name, self.channel_name)
         await self.accept()
@@ -251,17 +262,37 @@ class GameConsumer(AsyncWebsocketConsumer):
         async with _game_rooms_lock:
             room = _game_rooms.get(self.room_id)
             if not room:
+                p1_label = self.user.username
+                p2_label = 'Waiting...'
+                if mode == 'local':
+                    p1_label = params.get('p1', ['Player 1'])[0][:32] or 'Player 1'
+                    p2_label = params.get('p2', ['Player 2'])[0][:32] or 'Player 2'
+                elif mode == 'ai':
+                    p2_label = f"CPU ({difficulty.capitalize()})"
+                elif mode == 'tournament' and tournament_id and round_name:
+                    names = await self.get_tournament_players(tournament_id, round_name)
+                    if names:
+                        p1_label, p2_label = names
+
                 room = {
-                    'players': [],  # [(user_id, username, channel_name)]
-                    'inputs': {},   # user_id -> -1 | 0 | 1
+                    'mode': mode,
+                    'difficulty': difficulty,
+                    'tournament_id': tournament_id,
+                    'round_name': round_name,
+                    'players': [],  # [(user_id, username)]
+                    'p1_label': p1_label,
+                    'p2_label': p2_label,
+                    'left_input': 0,
+                    'right_input': 0,
                     'p1_y': CANVAS_H / 2 - PADDLE_H / 2,
                     'p2_y': CANVAS_H / 2 - PADDLE_H / 2,
                     'ball_x': CANVAS_W / 2,
                     'ball_y': CANVAS_H / 2,
-                    'vx': 5.0 * random.choice([-1, 1]),
+                    'vx': 5.2 * random.choice([-1, 1]),
                     'vy': 3.5 * random.choice([-1, 1]),
                     'score1': 0,
                     'score2': 0,
+                    'paused': False,
                     'status': 'waiting',
                     'winner': None,
                     'task': None,
@@ -269,10 +300,18 @@ class GameConsumer(AsyncWebsocketConsumer):
                 _game_rooms[self.room_id] = room
 
             if not any(p[0] == self.user.id for p in room['players']) and len(room['players']) < 2:
-                room['players'].append((self.user.id, self.user.username, self.channel_name))
-                room['inputs'][self.user.id] = 0
+                room['players'].append((self.user.id, self.user.username))
+                if room['mode'] == 'online':
+                    if len(room['players']) == 1:
+                        room['p1_label'] = self.user.username
+                    elif len(room['players']) == 2:
+                        room['p2_label'] = self.user.username
 
-            if len(room['players']) == 2 and room['status'] == 'waiting':
+            should_start = (
+                (room['mode'] in ('local', 'ai', 'tournament') and len(room['players']) >= 1)
+                or (room['mode'] == 'online' and len(room['players']) == 2)
+            )
+            if should_start and room['status'] == 'waiting':
                 room['status'] = 'in_progress'
                 room['task'] = asyncio.create_task(self.run_game_loop(self.room_id))
 
@@ -290,18 +329,18 @@ class GameConsumer(AsyncWebsocketConsumer):
             if not room:
                 return
             remaining = [p for p in room['players'] if p[0] != self.user.id]
-            if room['status'] == 'in_progress' and len(remaining) == 1:
-                winner_id, winner_name, _ = remaining[0]
+            if room['mode'] == 'online' and room['status'] == 'in_progress' and len(remaining) == 1:
+                winner_id, winner_name = remaining[0]
                 loser_id = self.user.id
                 room['status'] = 'finished'
                 room['winner'] = winner_name
                 if room['task']:
                     room['task'].cancel()
-                await self.persist_result(
+                await self.persist_online_result(
                     self.room_id, room['players'], winner_id, loser_id, room['score1'], room['score2']
                 )
                 await self.broadcast_state(room)
-            if len(remaining) == 0:
+            if len(remaining) == 0 or room['mode'] != 'online':
                 if room['task']:
                     room['task'].cancel()
                 _game_rooms.pop(self.room_id, None)
@@ -312,30 +351,63 @@ class GameConsumer(AsyncWebsocketConsumer):
         except json.JSONDecodeError:
             return
 
-        if data.get('type') == 'paddle_move':
+        room = _game_rooms.get(self.room_id)
+        if not room:
+            return
+
+        msg_type = data.get('type')
+        if msg_type == 'paddle_move':
             direction = data.get('direction', 0)
             if direction not in (-1, 0, 1):
                 direction = 0
-            room = _game_rooms.get(self.room_id)
-            if room and self.user.id in room['inputs']:
-                room['inputs'][self.user.id] = direction
+
+            if room['mode'] == 'online':
+                if len(room['players']) >= 1 and self.user.id == room['players'][0][0]:
+                    room['left_input'] = direction
+                elif len(room['players']) >= 2 and self.user.id == room['players'][1][0]:
+                    room['right_input'] = direction
+            elif room['mode'] == 'ai':
+                room['left_input'] = direction
+            elif room['mode'] in ('local', 'tournament'):
+                side = data.get('side', 'left')
+                if side == 'right':
+                    room['right_input'] = direction
+                else:
+                    room['left_input'] = direction
+
+        elif msg_type == 'toggle_pause' and room['mode'] in ('local', 'ai'):
+            room['paused'] = not room['paused']
+            await self.broadcast_state(room)
+
+        elif msg_type == 'restart' and room['mode'] in ('local', 'ai'):
+            room['score1'] = 0
+            room['score2'] = 0
+            room['p1_y'] = CANVAS_H / 2 - PADDLE_H / 2
+            room['p2_y'] = CANVAS_H / 2 - PADDLE_H / 2
+            room['winner'] = None
+            room['paused'] = False
+            self._reset_ball(room, direction=random.choice([-1, 1]))
+            if room['status'] == 'finished':
+                room['status'] = 'in_progress'
+                room['task'] = asyncio.create_task(self.run_game_loop(self.room_id))
+            await self.broadcast_state(room)
 
     async def broadcast_state(self, room):
-        p1 = room['players'][0][1] if len(room['players']) > 0 else 'Waiting...'
-        p2 = room['players'][1][1] if len(room['players']) > 1 else 'Waiting...'
         await self.channel_layer.group_send(
             self.group_name,
             {
                 'type': 'game_state',
                 'payload': {
                     'type': 'game_state',
+                    'mode': room['mode'],
                     'status': room['status'],
-                    'player1': p1,
-                    'player2': p2,
-                    'p1_y': room['p1_y'],
-                    'p2_y': room['p2_y'],
-                    'ball_x': room['ball_x'],
-                    'ball_y': room['ball_y'],
+                    'paused': room['paused'],
+                    'player1': room['p1_label'],
+                    'player2': room['p2_label'],
+                    'p1_y': round(room['p1_y'], 1),
+                    'p2_y': round(room['p2_y'], 1),
+                    'ball_x': round(room['ball_x'], 1),
+                    'ball_y': round(room['ball_y'], 1),
                     'score1': room['score1'],
                     'score2': room['score2'],
                     'winner': room['winner'],
@@ -347,19 +419,31 @@ class GameConsumer(AsyncWebsocketConsumer):
         await self.send(text_data=json.dumps(event['payload']))
 
     async def run_game_loop(self, room_id):
+        tick = 0
         try:
             while True:
                 await asyncio.sleep(1 / 60)
                 room = _game_rooms.get(room_id)
-                if not room or room['status'] != 'in_progress' or len(room['players']) < 2:
+                if not room or room['status'] != 'in_progress':
                     break
+                if room['paused']:
+                    continue
 
-                p1_id = room['players'][0][0]
-                p2_id = room['players'][1][0]
+                # Update paddles
+                room['p1_y'] = max(0, min(CANVAS_H - PADDLE_H, room['p1_y'] + room['left_input'] * PADDLE_SPEED))
 
-                room['p1_y'] = max(0, min(CANVAS_H - PADDLE_H, room['p1_y'] + room['inputs'].get(p1_id, 0) * PADDLE_SPEED))
-                room['p2_y'] = max(0, min(CANVAS_H - PADDLE_H, room['p2_y'] + room['inputs'].get(p2_id, 0) * PADDLE_SPEED))
+                if room['mode'] == 'ai':
+                    ai_center = room['p2_y'] + PADDLE_H / 2
+                    ai_speed = AI_SPEEDS.get(room['difficulty'], 5.5)
+                    target_y = room['ball_y'] if room['vx'] > 0 else CANVAS_H / 2
+                    if ai_center < target_y - 12:
+                        room['p2_y'] = min(CANVAS_H - PADDLE_H, room['p2_y'] + ai_speed)
+                    elif ai_center > target_y + 12:
+                        room['p2_y'] = max(0, room['p2_y'] - ai_speed)
+                else:
+                    room['p2_y'] = max(0, min(CANVAS_H - PADDLE_H, room['p2_y'] + room['right_input'] * PADDLE_SPEED))
 
+                # Update ball
                 room['ball_x'] += room['vx']
                 room['ball_y'] += room['vy']
 
@@ -375,7 +459,7 @@ class GameConsumer(AsyncWebsocketConsumer):
                     if room['p1_y'] <= room['ball_y'] <= room['p1_y'] + PADDLE_H:
                         room['ball_x'] = 20 + PADDLE_W + BALL_R
                         offset = (room['ball_y'] - (room['p1_y'] + PADDLE_H / 2)) / (PADDLE_H / 2)
-                        room['vx'] = min(11.0, abs(room['vx']) * 1.05)
+                        room['vx'] = min(11.5, abs(room['vx']) * 1.05)
                         room['vy'] = offset * 6.0
 
                 # Right paddle collision
@@ -383,31 +467,53 @@ class GameConsumer(AsyncWebsocketConsumer):
                     if room['p2_y'] <= room['ball_y'] <= room['p2_y'] + PADDLE_H:
                         room['ball_x'] = CANVAS_W - 20 - PADDLE_W - BALL_R
                         offset = (room['ball_y'] - (room['p2_y'] + PADDLE_H / 2)) / (PADDLE_H / 2)
-                        room['vx'] = -min(11.0, abs(room['vx']) * 1.05)
+                        room['vx'] = -min(11.5, abs(room['vx']) * 1.05)
                         room['vy'] = offset * 6.0
 
                 # Scoring
+                scored = False
                 if room['ball_x'] < 0:
                     room['score2'] += 1
                     self._reset_ball(room, direction=1)
+                    scored = True
                 elif room['ball_x'] > CANVAS_W:
                     room['score1'] += 1
                     self._reset_ball(room, direction=-1)
+                    scored = True
 
                 if room['score1'] >= WIN_SCORE or room['score2'] >= WIN_SCORE:
-                    winner_idx = 0 if room['score1'] >= WIN_SCORE else 1
-                    loser_idx = 1 - winner_idx
-                    winner_id, winner_name, _ = room['players'][winner_idx]
-                    loser_id = room['players'][loser_idx][0]
+                    p1_won = room['score1'] >= WIN_SCORE
                     room['status'] = 'finished'
-                    room['winner'] = winner_name
-                    await self.persist_result(
-                        room_id, room['players'], winner_id, loser_id, room['score1'], room['score2']
-                    )
+                    room['winner'] = room['p1_label'] if p1_won else room['p2_label']
+
+                    if room['mode'] == 'online' and len(room['players']) == 2:
+                        w_idx = 0 if p1_won else 1
+                        l_idx = 1 - w_idx
+                        await self.persist_online_result(
+                            room_id, room['players'],
+                            room['players'][w_idx][0], room['players'][l_idx][0],
+                            room['score1'], room['score2'],
+                        )
+                    elif room['mode'] == 'ai' and len(room['players']) >= 1:
+                        await self.persist_solo_result(
+                            room_id, room['players'][0][0], 'ai', p1_won, room['score1'], room['score2']
+                        )
+                    elif room['mode'] == 'local' and len(room['players']) >= 1:
+                        await self.persist_solo_result(
+                            room_id, room['players'][0][0], 'local', p1_won, room['score1'], room['score2']
+                        )
+                    elif room['mode'] == 'tournament' and room['tournament_id'] and room['round_name']:
+                        await self.persist_tournament_result(
+                            room['tournament_id'], room['round_name'],
+                            room['winner'], room['score1'], room['score2'],
+                        )
+
                     await self.broadcast_state(room)
                     break
 
-                await self.broadcast_state(room)
+                tick += 1
+                if scored or tick % 2 == 0:
+                    await self.broadcast_state(room)
         except asyncio.CancelledError:
             pass
 
@@ -415,11 +521,71 @@ class GameConsumer(AsyncWebsocketConsumer):
     def _reset_ball(room, direction):
         room['ball_x'] = CANVAS_W / 2
         room['ball_y'] = CANVAS_H / 2
-        room['vx'] = 5.0 * direction
+        room['vx'] = 5.2 * direction
         room['vy'] = 3.5 * random.choice([-1, 1])
 
     @database_sync_to_async
-    def persist_result(self, room_id, players, winner_id, loser_id, s1, s2):
+    def get_tournament_players(self, tournament_id, round_name):
+        round_map = {'semifinal1': 'semifinal_1', 'semifinal2': 'semifinal_2', 'final': 'final'}
+        db_round = round_map.get(round_name, round_name)
+        match = TournamentMatch.objects.filter(tournament_id=tournament_id, round_name=db_round).first()
+        if match:
+            return match.player1_name, match.player2_name
+        return None
+
+    @database_sync_to_async
+    def persist_tournament_result(self, tournament_id, round_name, winner_name, s1, s2):
+        round_map = {'semifinal1': 'semifinal_1', 'semifinal2': 'semifinal_2', 'final': 'final'}
+        db_round = round_map.get(round_name, round_name)
+        tournament = Tournament.objects.filter(id=tournament_id).first()
+        if not tournament:
+            return
+        match = tournament.matches.filter(round_name=db_round).first()
+        if not match or match.status == 'completed':
+            return
+        match.winner_name = winner_name
+        match.player1_score = s1
+        match.player2_score = s2
+        match.status = 'completed'
+        match.save()
+
+        if db_round in ('semifinal_1', 'semifinal_2'):
+            final = tournament.matches.filter(round_name='final').first()
+            if final:
+                if db_round == 'semifinal_1':
+                    final.player1_name = winner_name
+                else:
+                    final.player2_name = winner_name
+                final.save()
+        elif db_round == 'final':
+            tournament.winner = winner_name
+            tournament.status = 'completed'
+            tournament.save()
+
+    @database_sync_to_async
+    def persist_solo_result(self, room_id, user_id, mode, user_won, s1, s2):
+        game = Game.objects.create(
+            room_id=room_id,
+            game_mode=mode,
+            status='finished',
+            winner_id=user_id if user_won else None,
+            player1_score=s1,
+            player2_score=s2,
+            end_time=timezone.now(),
+        )
+        game.players.add(user_id)
+        if mode == 'ai':
+            user = User.objects.filter(id=user_id).first()
+            if user:
+                user.total_games += 1
+                if user_won:
+                    user.wins += 1
+                else:
+                    user.losses += 1
+                user.save(update_fields=['total_games', 'wins', 'losses'])
+
+    @database_sync_to_async
+    def persist_online_result(self, room_id, players, winner_id, loser_id, s1, s2):
         game = Game.objects.filter(room_id=room_id).first()
         if not game:
             game = Game.objects.create(room_id=room_id, game_mode='online')

@@ -15,12 +15,12 @@ template.innerHTML = /*html*/ `
                     </span>
                 </div>
             </div>
-            <div class="grid-item" id="my-store" data-target="store">
+            <div class="grid-item" id="tournaments" data-target="tournament" onclick='app.state.currentPage="/tournament"'>
                 <img class="selectCardImage" src="src/assets/images/charachters/home_main/home_characters/store.png" alt="" srcset="" loading="lazy">
                 <div class="selectCardControles">
-                    <h3 class="left">My Store</h3>
+                    <h3 class="left">Tournaments</h3>
                     <span class="store-btn action-btn">
-                      <ion-icon name="storefront-outline"></ion-icon>
+                      <ion-icon name="trophy-outline"></ion-icon>
                     </span>
                 </div>
             </div>

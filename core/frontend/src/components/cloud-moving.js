@@ -11,11 +11,8 @@ class Cloudmoving extends HTMLElement {
     linkElem.setAttribute("rel", "stylesheet");
     linkElem.setAttribute("href", "src/assets/style/cloud-moving.css");
     this.shadow.appendChild(linkElem);
-    this.cloudCount = this.getAttribute("cloudCount");
-    if (!this.cloudCount) {
-      this.cloudCount = 20;
-      console.log("Cloud Count is not provided, defaulting to 30");
-    }
+    const requested = parseInt(this.getAttribute("cloudCount"), 10);
+    this.cloudCount = Number.isFinite(requested) ? Math.min(requested, 5) : 4;
   }
 
   connectedCallback() {

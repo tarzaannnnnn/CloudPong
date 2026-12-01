@@ -25,6 +25,11 @@ services:
             - ALL
         cap_add:
             - NET_BIND_SERVICE
+        deploy:
+            resources:
+                limits:
+                    cpus: '0.25'
+                    memory: 64M
         restart: always
     
     frontend:
@@ -43,11 +48,8 @@ services:
         deploy:
             resources:
                 limits:
-                    cpus: '0.50'
-                    memory: 256M
-                reservations:
-                    cpus: '0.25'
-                    memory: 128M
+                    cpus: '0.10'
+                    memory: 48M
         restart: always
 
     database:
@@ -122,6 +124,7 @@ services:
         restart: always
 
     prometheus:
+        profiles: ["monitoring"]
         image: prometheus:monitoring
         container_name: prometheus
         build:
@@ -143,6 +146,7 @@ services:
         restart: always
 
     node-exporter:
+        profiles: ["monitoring"]
         image: node-exporter:monitoring
         container_name: node-exporter
         build:
@@ -164,6 +168,7 @@ services:
         restart: always
 
     grafana:
+        profiles: ["monitoring"]
         image: grafana:monitoring
         container_name: grafana
         build:

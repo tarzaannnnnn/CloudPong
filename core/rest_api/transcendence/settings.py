@@ -77,11 +77,19 @@ DATABASES = {
 
 ASGI_APPLICATION = 'transcendence.asgi.application'
 
+REDIS_HOST = config('REDIS_HOST', default='redis')
+REDIS_PORT = config('REDIS_PORT', default=6379, cast=int)
+REDIS_PASSWORD = config('REDIS_PASSWORD', default='')
+
 CHANNEL_LAYERS = {
     'default': {
         'BACKEND': 'channels_redis.core.RedisChannelLayer',
         'CONFIG': {
-            "hosts": [('redis', 6379)],
+            "hosts": [
+                f"redis://:{REDIS_PASSWORD}@{REDIS_HOST}:{REDIS_PORT}/0"
+                if REDIS_PASSWORD
+                else (REDIS_HOST, REDIS_PORT)
+            ],
         },
     },
 }

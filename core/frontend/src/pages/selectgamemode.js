@@ -32,7 +32,7 @@ template.innerHTML = /*html*/ `
                 <div class="option-content">
                     <div class="option-shine"></div>
                     <div class="option-particles"></div>
-                    <img class="option-image" src="https://i.ytimg.com/vi/KtSoqmke8fE/maxresdefault.jpg" alt="Tournament mode" loading="lazy">
+                    <img class="option-image" src="/src/assets/images/charachters/home_main/home_characters/store.png" alt="Tournament mode" loading="lazy">
                     <div class="option-controls">
                         <h3>Tournament</h3>
                         <p class="option-description">Compete in structured brackets</p>
@@ -48,7 +48,7 @@ template.innerHTML = /*html*/ `
                 <div class="option-content">
                     <div class="option-shine"></div>
                     <div class="option-particles"></div>
-                    <img class="option-image" src="https://i.ytimg.com/vi/ECdqrJFTLDM/maxresdefault.jpg" alt="Play offline mode" loading="lazy">
+                    <img class="option-image" src="/src/assets/images/pingpongPlayer.png" alt="Play offline mode" loading="lazy">
                     <div class="option-controls">
                         <h3>Play Offline</h3>
                         <p class="option-description">Local 2-player competition</p>
@@ -64,7 +64,7 @@ template.innerHTML = /*html*/ `
                 <div class="option-content">
                     <div class="option-shine"></div>
                     <div class="option-particles"></div>
-                    <img class="option-image" src="https://miro.medium.com/v2/resize:fit:1280/0*9UXP9CSoFZoFw3OD" alt="Play with AI mode" loading="lazy">
+                    <img class="option-image" src="/src/assets/images/charachters/home_main/home_characters/my_dashboard.png" alt="Play with AI mode" loading="lazy">
                     <div class="option-controls">
                         <h3>Play with AI</h3>
                         <p class="option-description">Challenge our intelligent CPU</p>
@@ -95,39 +95,16 @@ class SelectGame extends HTMLElement {
   constructor() {
     super()
     this.shadow = this.attachShadow({ mode: "open" })
-
-    // Add Ionicons script
-    const ioniconsModule = document.createElement("script")
-    ioniconsModule.setAttribute("type", "module")
-    ioniconsModule.setAttribute("src", "https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js")
-
-    const ioniconsNoModule = document.createElement("script")
-    ioniconsNoModule.setAttribute("nomodule", "")
-    ioniconsNoModule.setAttribute("src", "https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js")
-
-    // Append elements to shadow DOM
-    this.shadow.appendChild(ioniconsModule)
-    this.shadow.appendChild(ioniconsNoModule)
-
-    // Current theme state
     this.currentTheme = null
   }
 
   connectedCallback() {
-    console.log("SelectGame component connected")
     this.shadow.appendChild(template.content.cloneNode(true))
     
-    // Add CSS
     const linkElem = document.createElement("link");
     linkElem.setAttribute("rel", "stylesheet");
-    linkElem.setAttribute("href", "src/assets/style/selectgamemode-page.css");
+    linkElem.setAttribute("href", "/src/assets/style/selectgamemode-page.css");
     this.shadow.appendChild(linkElem);
-    
-    // Add Font Awesome for additional icons
-    const fontAwesome = document.createElement("link");
-    fontAwesome.setAttribute("rel", "stylesheet");
-    fontAwesome.setAttribute("href", "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css");
-    this.shadow.appendChild(fontAwesome);
     
     // Set default theme
     this.setTheme("default")

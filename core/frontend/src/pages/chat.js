@@ -1,4 +1,5 @@
 import { apiFetch } from "../services/API.js";
+import Auth from "../services/Auth.js";
 import { getAvatarUrl } from "../utils/avatar.js";
 import { escapeHtml } from "../utils/sanitize.js";
 
@@ -161,8 +162,8 @@ class CHAT extends HTMLElement {
     this.infoButton = this.shadow.querySelector(".extra_info_button");
     this.personalInfoSection = this.shadow.querySelector(".chat-page__container__body__friend__personal__info");
 
-    const token = localStorage.getItem("access_token");
-    if (!token) {
+    const isAuth = await Auth.isAuthenticated();
+    if (!isAuth) {
       window.history.replaceState(null, null, "/login");
       window.dispatchEvent(new CustomEvent("stateChanged", { detail: { value: "/login" } }));
       return;
@@ -266,7 +267,6 @@ class CHAT extends HTMLElement {
     try {
       const response = await apiFetch("/api/users/me/", {
         headers: {
-          Authorization: `Bearer ${localStorage.getItem("access_token")}`,
           "Content-Type": "application/json",
         },
         credentials: "include",
@@ -314,7 +314,6 @@ class CHAT extends HTMLElement {
       
       const response = await apiFetch(endpoint, {
         headers: {
-          Authorization: `Bearer ${localStorage.getItem("access_token")}`,
           "Content-Type": "application/json",
         },
         credentials: "include",
@@ -356,7 +355,6 @@ class CHAT extends HTMLElement {
       
       const response = await apiFetch(endpoint, {
         headers: {
-          Authorization: `Bearer ${localStorage.getItem("access_token")}`,
           "Content-Type": "application/json",
         },
         credentials: "include",
@@ -415,7 +413,6 @@ class CHAT extends HTMLElement {
       const response = await apiFetch("/api/messages/", {
         method: "POST",
         headers: {
-          "Authorization": `Bearer ${localStorage.getItem("access_token")}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -463,7 +460,7 @@ class CHAT extends HTMLElement {
 
   async refreshToken() {
     try {
-      const refresh = localStorage.getItem("refresh_token");
+      const refresh = "cookie";
       if (!refresh) throw new Error("No refresh token available");
       
       const response = await apiFetch("/api/auth/refresh/", {
@@ -475,7 +472,6 @@ class CHAT extends HTMLElement {
       if (!response.ok) throw new Error("Token refresh failed");
       
       const data = await response.json();
-      localStorage.setItem("access_token", data.access);
       return data.access;
     } catch (error) {
       console.error("Error refreshing token:", error);
@@ -504,7 +500,6 @@ class CHAT extends HTMLElement {
 
       const response = await apiFetch(friendInfoUrl, {
         headers: {
-          Authorization: `Bearer ${localStorage.getItem("access_token")}`,
           "Content-Type": "application/json",
         },
         credentials: "include",
@@ -547,7 +542,6 @@ class CHAT extends HTMLElement {
       
       const response = await apiFetch("/api/friends/", {
         headers: {
-          Authorization: `Bearer ${localStorage.getItem("access_token")}`,
           "Content-Type": "application/json",
         },
         credentials: "include",
@@ -717,7 +711,6 @@ class CHAT extends HTMLElement {
       const response = await apiFetch(`/api/messages/?recipient_id=${recipientId}`, {
         method: "GET",
         headers: {
-          "Authorization": `Bearer ${localStorage.getItem("access_token")}`,
           "Content-Type": "application/json",
         },
         credentials: "include",

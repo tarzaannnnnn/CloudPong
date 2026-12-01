@@ -1,4 +1,5 @@
 import { apiFetch } from "../services/API.js";
+import Auth from "../services/Auth.js";
 import { getAvatarUrl } from "../utils/avatar.js";
 
 let template = document.createElement("template");
@@ -93,25 +94,9 @@ class Headerbar extends HTMLElement {
 
   disconnectedCallback() {}
   // Logout function
-  logout(e) {
+  async logout(e) {
     e.preventDefault();
-    console.log('Logging out...');
-    
-    // Clear all storage
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('refresh_token');
-    localStorage.clear();
-    sessionStorage.clear();
-    
-    // Clear any cookies
-    document.cookie.split(';').forEach(cookie => {
-      document.cookie = cookie.replace(/^ +/, '').replace(/=.*/, '=;expires=' + new Date().toUTCString() + ';path=/');
-    });
-    
-    console.log('All tokens cleared');
-    
-    // Redirect to login page using app state
-    app.state.currentPage = '/login';
+    await Auth.logout();
   }
 
   // Fetch and display the authenticated user's profile
@@ -193,7 +178,6 @@ class Headerbar extends HTMLElement {
     const searchIcon = this.shadow.querySelector(".search-icon");
     const searchResultsList = this.shadow.querySelector(".search-results-list");
     const maxResults = 5;
-    const token = localStorage.getItem("access_token"); // JWT token
 
     if (!searchInput) return;
 

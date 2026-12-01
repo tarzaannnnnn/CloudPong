@@ -1,4 +1,5 @@
 import { apiFetch } from "../services/API.js";
+import Auth from "../services/Auth.js";
 import { getAvatarUrl } from "../utils/avatar.js";
 import { escapeHtml } from "../utils/sanitize.js";
 
@@ -568,7 +569,7 @@ class PublicProfile extends HTMLElement {
     },
 
     async refreshToken() {
-      const refresh = localStorage.getItem("refresh_token");
+      const refresh = "cookie";
       if (!refresh) throw new Error("No refresh token available");
       const response = await apiFetch("/api/auth/refresh/", {
         method: "POST",
@@ -577,7 +578,6 @@ class PublicProfile extends HTMLElement {
       });
       if (!response.ok) throw new Error("Token refresh failed");
       const data = await response.json();
-      localStorage.setItem("access_token", data.access);
       return data.access;
     },
 
@@ -652,10 +652,8 @@ class PublicProfile extends HTMLElement {
       linkElem.setAttribute("href", "/src/assets/style/profile-page.css");
       this.shadow.appendChild(linkElem);
       
-      // Check if user is logged in
-      const token = localStorage.getItem("access_token");
-      if (!token) {
-        console.log("No authentication token found, redirecting to login");
+      const isAuth = await Auth.isAuthenticated();
+      if (!isAuth) {
         if (window.app && app.state) {
           app.state.currentPage = "/login";
         } else {
@@ -1208,8 +1206,8 @@ class PublicProfile extends HTMLElement {
 
     // Otherwise, send a new friend request
     try {
-      const token = localStorage.getItem("access_token");
-      if (!token) {
+      const isAuth = await Auth.isAuthenticated();
+      if (!isAuth) {
         this.showNotification("You must be logged in to send friend requests", false);
         return;
       }

@@ -1,3 +1,5 @@
+import Auth from "../services/Auth.js";
+
 let template = document.createElement("template");
 
 template.innerHTML = /*html*/`
@@ -34,25 +36,9 @@ class LogoutButton extends HTMLElement {
     this.innerHTML = newValue;
   }
 
-  logout(e) {
+  async logout(e) {
     e.preventDefault();
-    console.log('Logging out...');
-    
-    // Clear all storage
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('refresh_token');
-    localStorage.clear();
-    sessionStorage.clear();
-    
-    // Clear any cookies
-    document.cookie.split(';').forEach(cookie => {
-      document.cookie = cookie.replace(/^ +/, '').replace(/=.*/, '=;expires=' + new Date().toUTCString() + ';path=/');
-    });
-    
-    console.log('All tokens cleared');
-    
-    // Redirect to login page using app state
-    app.state.currentPage = '/login';
+    await Auth.logout();
   }
 }
 
