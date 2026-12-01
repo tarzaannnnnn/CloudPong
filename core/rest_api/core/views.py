@@ -3,20 +3,21 @@ from io import BytesIO
 import logging
 import os
 
+from asgiref.sync import async_to_sync
+from channels.layers import get_channel_layer
 from PIL import Image
 import qrcode
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import HttpResponse
-from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django_otp import devices_for_user
 from django_otp.plugins.otp_totp.models import TOTPDevice
-from rest_framework import permissions, serializers, status, viewsets
+from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.filters import SearchFilter
 from rest_framework.parsers import MultiPartParser
@@ -36,13 +37,13 @@ from .authentication import (
     set_auth_cookies,
 )
 from .avatar import generate_default_avatar_svg
+from .consumers import get_online_user_ids
 from .models import (
     FriendRequest,
     Friendship,
     Game,
     Message,
     Tournament,
-    TournamentMatch,
     User,
     UserBlock,
 )
@@ -56,10 +57,11 @@ from .serializers import (
     UserBlockSerializer,
     UserSerializer,
 )
+from .tournament_logic import advance_tournament_match, generate_bracket_matches
 
 logger = logging.getLogger(__name__)
 
-MAX_AVATAR_BYTES = 2 * 1024 * 1024  # 2 MB
+MAX_AVATAR_BYTES = 2 * 1024 * 1024
 ALLOWED_IMAGE_FORMATS = {'PNG', 'JPEG', 'WEBP'}
 
 
@@ -69,6 +71,31 @@ class OTPVerifyThrottle(UserRateThrottle):
 
 class LoginRateThrottle(AnonRateThrottle):
     scope = 'login'
+
+
+def _notify_user(user_id: int, payload: dict):
+    try:
+        channel_layer = get_channel_layer()
+        if channel_layer:
+            async_to_sync(channel_layer.group_send)(
+                f"user_{user_id}",
+                {'type': 'push_notification', 'payload': payload},
+            )
+    except Exception as exc:
+        logger.warning(f"Notification push failed for user {user_id}: {exc}")
+
+
+def _broadcast_tournament(tournament, request=None):
+    try:
+        channel_layer = get_channel_layer()
+        if channel_layer:
+            data = TournamentSerializer(tournament, context={'request': request} if request else {}).data
+            async_to_sync(channel_layer.group_send)(
+                f"tournament_{tournament.id}",
+                {'type': 'tournament_update', 'payload': {'type': 'tournament_update', 'tournament': data}},
+            )
+    except Exception as exc:
+        logger.warning(f"Tournament broadcast failed: {exc}")
 
 
 def _validate_and_save_avatar(user, uploaded_file):
@@ -94,7 +121,6 @@ def _validate_and_save_avatar(user, uploaded_file):
 
 
 def _extract_2fa_user(request):
-    """Resolve user from authenticated request, tfa_pending_token cookie, or temporary_token."""
     if request.user and request.user.is_authenticated:
         return request.user, None
     raw_token = (
@@ -161,8 +187,10 @@ class ProfilePictureUploadView(APIView):
         error = _validate_and_save_avatar(request.user, request.FILES['profile_picture'])
         if error:
             return Response({'error': error}, status=status.HTTP_400_BAD_REQUEST)
-        serializer = UserSerializer(request.user, context={'request': request})
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(
+            UserSerializer(request.user, context={'request': request}).data,
+            status=status.HTTP_200_OK,
+        )
 
 
 class UserViewSet(viewsets.ModelViewSet):
@@ -273,8 +301,7 @@ class UserViewSet(viewsets.ModelViewSet):
         if err:
             return Response({'error': err}, status=status.HTTP_401_UNAUTHORIZED)
 
-        devices = list(TOTPDevice.objects.filter(user=user))
-        for device in devices:
+        for device in TOTPDevice.objects.filter(user=user):
             if device.verify_token(code):
                 if not device.confirmed:
                     device.confirmed = True
@@ -335,7 +362,8 @@ class FriendRequestViewSet(viewsets.ModelViewSet):
             | (Q(user=target_user) & Q(blocked_user=request.user))
         ).exists()
         if is_blocked:
-            return Response({'status': 'blocked', 'message': 'User is blocked'})
+            blocked_by_me = UserBlock.objects.filter(user=request.user, blocked_user=target_user).exists()
+            return Response({'status': 'blocked', 'blocked_by_me': blocked_by_me, 'message': 'User is blocked'})
 
         if Friendship.objects.filter(
             Q(user=request.user, friend=target_user) | Q(user=target_user, friend=request.user)
@@ -364,7 +392,12 @@ class FriendRequestViewSet(viewsets.ModelViewSet):
         if FriendRequest.objects.filter(from_user=self.request.user, to_user_id=to_user_id, status='pending').exists():
             raise serializers.ValidationError({'detail': 'Friend request already sent'})
         FriendRequest.objects.filter(from_user=self.request.user, to_user_id=to_user_id).delete()
-        serializer.save(from_user=self.request.user)
+        fr = serializer.save(from_user=self.request.user)
+        _notify_user(to_user_id, {
+            'type': 'friend_request',
+            'from_username': self.request.user.username,
+            'message': f"{self.request.user.username} sent you a friend request.",
+        })
 
     @action(detail=False, methods=['DELETE'], url_path='cancel/(?P<user_id>[^/.]+)')
     def cancel_request(self, request, user_id=None):
@@ -408,6 +441,14 @@ class FriendshipViewSet(viewsets.ModelViewSet):
             target = User.objects.filter(id=user_id).first()
             return Friendship.objects.filter(user=target) if target else Friendship.objects.none()
         return Friendship.objects.filter(user=self.request.user)
+
+    @action(detail=False, methods=['GET'], url_path='online')
+    def online_friends(self, request):
+        online_ids = get_online_user_ids()
+        friend_ids = list(
+            Friendship.objects.filter(user=request.user).values_list('friend_id', flat=True)
+        )
+        return Response({'online_friend_ids': [fid for fid in friend_ids if fid in online_ids]})
 
     @action(detail=False, methods=['GET'], url_path='by-user/(?P<user_id>[^/.]+)')
     def get_user_friends(self, request, user_id=None):
@@ -488,87 +529,168 @@ class TournamentViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return Tournament.objects.filter(creator=self.request.user).order_by('-created_at')
+        user = self.request.user
+        return Tournament.objects.filter(
+            Q(creator=user)
+            | Q(participants=user)
+            | Q(invited_users=user)
+            | Q(mode='online', status='open')
+        ).distinct().order_by('-created_at')
 
     def create(self, request, *args, **kwargs):
         name = str(request.data.get('name', 'CloudPong Cup')).strip()[:100] or 'CloudPong Cup'
-        players = request.data.get('players', [])
-        if not isinstance(players, list) or len(players) != 4:
-            return Response(
-                {'error': 'Exactly 4 player names are required'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        clean_players = [str(p).strip()[:40] for p in players]
-        if any(not p for p in clean_players) or len(set(clean_players)) != 4:
-            return Response(
-                {'error': 'All 4 player names must be non-empty and unique'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        mode = request.data.get('mode', 'local')
+        if mode not in ('local', 'online'):
+            return Response({'error': 'Mode must be local or online'}, status=status.HTTP_400_BAD_REQUEST)
 
-        tournament = Tournament.objects.create(
-            name=name,
-            creator=request.user,
-            players=clean_players,
-            status='in_progress',
-        )
-        TournamentMatch.objects.create(
-            tournament=tournament,
-            round_name='semifinal_1',
-            player1_name=clean_players[0],
-            player2_name=clean_players[1],
-        )
-        TournamentMatch.objects.create(
-            tournament=tournament,
-            round_name='semifinal_2',
-            player1_name=clean_players[2],
-            player2_name=clean_players[3],
-        )
-        TournamentMatch.objects.create(
-            tournament=tournament,
-            round_name='final',
-            player1_name='TBD',
-            player2_name='TBD',
-        )
+        try:
+            size = int(request.data.get('size', 4))
+        except (TypeError, ValueError):
+            size = 4
+        if size not in (4, 8):
+            return Response({'error': 'Tournament size must be 4 or 8'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            win_score = int(request.data.get('win_score', 5))
+        except (TypeError, ValueError):
+            win_score = 5
+        if win_score not in (5, 7, 11):
+            win_score = 5
+
+        if mode == 'local':
+            players = request.data.get('players', [])
+            if not isinstance(players, list) or len(players) != size:
+                return Response(
+                    {'error': f'Exactly {size} player names are required'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            clean_players = [str(p).strip()[:32] for p in players]
+            if any(not p for p in clean_players) or len(set(clean_players)) != size:
+                return Response(
+                    {'error': f'All {size} player names must be non-empty and unique'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            tournament = Tournament.objects.create(
+                name=name,
+                mode='local',
+                size=size,
+                win_score=win_score,
+                creator=request.user,
+                players=clean_players,
+                status='in_progress',
+            )
+            generate_bracket_matches(tournament)
+        else:
+            tournament = Tournament.objects.create(
+                name=name,
+                mode='online',
+                size=size,
+                win_score=win_score,
+                creator=request.user,
+                players=[request.user.username],
+                status='open',
+            )
+            tournament.participants.add(request.user)
+
         return Response(
             TournamentSerializer(tournament, context={'request': request}).data,
             status=status.HTTP_201_CREATED,
         )
 
+    @action(detail=True, methods=['post'], url_path='join')
+    def join(self, request, pk=None):
+        tournament = self.get_object()
+        if tournament.mode != 'online':
+            return Response({'error': 'Only online tournaments can be joined'}, status=status.HTTP_400_BAD_REQUEST)
+        if tournament.status != 'open':
+            return Response({'error': 'Tournament is no longer open'}, status=status.HTTP_400_BAD_REQUEST)
+        if tournament.participants.filter(id=request.user.id).exists():
+            return Response(TournamentSerializer(tournament, context={'request': request}).data)
+
+        if tournament.participants.count() >= tournament.size:
+            return Response({'error': 'Tournament is full'}, status=status.HTTP_400_BAD_REQUEST)
+
+        tournament.participants.add(request.user)
+        players = list(tournament.players or [])
+        if request.user.username not in players:
+            players.append(request.user.username)
+        tournament.players = players
+
+        if len(players) == tournament.size:
+            tournament.status = 'in_progress'
+            tournament.save()
+            generate_bracket_matches(tournament)
+        else:
+            tournament.save()
+
+        _broadcast_tournament(tournament, request)
+        return Response(
+            TournamentSerializer(tournament, context={'request': request}).data,
+            status=status.HTTP_200_OK,
+        )
+
+    @action(detail=True, methods=['post'], url_path='invite')
+    def invite(self, request, pk=None):
+        tournament = self.get_object()
+        if tournament.mode != 'online':
+            return Response({'error': 'Invites are only for online tournaments'}, status=status.HTTP_400_BAD_REQUEST)
+        if tournament.creator != request.user:
+            return Response({'error': 'Only the tournament host can send invites'}, status=status.HTTP_403_FORBIDDEN)
+
+        user_id = request.data.get('user_id')
+        username = (request.data.get('username') or '').strip()
+        target = (
+            User.objects.filter(id=user_id).first()
+            if user_id
+            else User.objects.filter(username__iexact=username).first()
+        )
+        if not target:
+            return Response({'error': 'Target user not found'}, status=status.HTTP_404_NOT_FOUND)
+        if target == request.user:
+            return Response({'error': 'Cannot invite yourself'}, status=status.HTTP_400_BAD_REQUEST)
+        if UserBlock.objects.filter(
+            (Q(user=request.user) & Q(blocked_user=target))
+            | (Q(user=target) & Q(blocked_user=request.user))
+        ).exists():
+            return Response({'error': 'Cannot invite blocked user'}, status=status.HTTP_400_BAD_REQUEST)
+
+        tournament.invited_users.add(target)
+        Message.objects.create(
+            sender=request.user,
+            recipient=target,
+            content=f"Invited you to online tournament: {tournament.name} ({tournament.size}P)",
+            message_type='tournament_invite',
+            metadata={'tournament_id': tournament.id, 'tournament_name': tournament.name},
+        )
+        _notify_user(target.id, {
+            'type': 'tournament_invite',
+            'tournament_id': tournament.id,
+            'tournament_name': tournament.name,
+            'from_username': request.user.username,
+            'message': f"{request.user.username} invited you to {tournament.name}",
+        })
+        _broadcast_tournament(tournament, request)
+        return Response(
+            TournamentSerializer(tournament, context={'request': request}).data,
+            status=status.HTTP_200_OK,
+        )
+
     @action(detail=True, methods=['post'], url_path='report-match')
     def report_match(self, request, pk=None):
         tournament = self.get_object()
+        if tournament.creator != request.user:
+            return Response({'error': 'Only host can report local matches'}, status=status.HTTP_403_FORBIDDEN)
         round_name = request.data.get('round_name')
         winner_name = str(request.data.get('winner_name', '')).strip()
         p1_score = int(request.data.get('player1_score', 0))
         p2_score = int(request.data.get('player2_score', 0))
 
-        match = tournament.matches.filter(round_name=round_name).first()
-        if not match:
-            return Response({'error': 'Match not found'}, status=status.HTTP_404_NOT_FOUND)
-        if winner_name not in (match.player1_name, match.player2_name):
-            return Response({'error': 'Winner must be one of the match players'}, status=status.HTTP_400_BAD_REQUEST)
-
-        match.winner_name = winner_name
-        match.player1_score = p1_score
-        match.player2_score = p2_score
-        match.status = 'completed'
-        match.save()
-
-        if round_name in ('semifinal_1', 'semifinal_2'):
-            final = tournament.matches.filter(round_name='final').first()
-            if final:
-                if round_name == 'semifinal_1':
-                    final.player1_name = winner_name
-                else:
-                    final.player2_name = winner_name
-                final.save()
-        elif round_name == 'final':
-            tournament.winner = winner_name
-            tournament.status = 'completed'
-            tournament.save()
-
+        updated, err = advance_tournament_match(tournament, round_name, winner_name, p1_score, p2_score)
+        if err:
+            return Response({'error': err}, status=status.HTTP_400_BAD_REQUEST)
+        _broadcast_tournament(updated, request)
         return Response(
-            TournamentSerializer(tournament, context={'request': request}).data,
+            TournamentSerializer(updated, context={'request': request}).data,
             status=status.HTTP_200_OK,
         )
 
@@ -601,10 +723,7 @@ class LoginView(APIView):
         if authenticated_user.is_2fa_enabled:
             pending_token = create_2fa_pending_token(authenticated_user)
             resp = Response(
-                {
-                    'status': '2fa_required',
-                    'user_id': authenticated_user.id,
-                },
+                {'status': '2fa_required', 'user_id': authenticated_user.id},
                 status=status.HTTP_200_OK,
             )
             set_2fa_pending_cookie(resp, pending_token)
@@ -824,3 +943,22 @@ class MessageViewSet(viewsets.ModelViewSet):
             (Q(sender=user) & ~Q(recipient_id__in=blocked_ids))
             | (Q(recipient=user) & ~Q(sender_id__in=blocked_ids))
         ).order_by('timestamp')
+
+    @action(detail=False, methods=['get'], url_path='unread-counts')
+    def unread_counts(self, request):
+        rows = (
+            Message.objects.filter(recipient=request.user, is_read=False)
+            .values('sender_id')
+            .annotate(count=Count('id'))
+        )
+        return Response({str(r['sender_id']): r['count'] for r in rows})
+
+    @action(detail=False, methods=['post'], url_path='mark-read')
+    def mark_read(self, request):
+        sender_id = request.data.get('sender_id')
+        if not sender_id:
+            return Response({'error': 'sender_id required'}, status=status.HTTP_400_BAD_REQUEST)
+        updated = Message.objects.filter(
+            sender_id=sender_id, recipient=request.user, is_read=False
+        ).update(is_read=True)
+        return Response({'marked': updated})

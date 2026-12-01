@@ -1,117 +1,79 @@
-import API, { sanitizeInput, apiFetch } from '../services/API.js';
+import { apiFetch } from '../services/API.js';
+import appState from '../services/State.js';
 import { getAvatarUrl } from '../utils/avatar.js';
 import { escapeHtml } from '../utils/sanitize.js';
 
-let template = document.createElement("template");
+class LeaderboardPage extends HTMLElement {
+  async connectedCallback() {
+    this.innerHTML = `
+      <div class="cp-shell">
+        <header-bar></header-bar>
+        <main class="cp-main">
+          <loading-page inline message="Fetching rankings..."></loading-page>
+        </main>
+      </div>`;
 
-template.innerHTML = /*html*/`
-<div id="leaderboard-page" class="leaderboard-page">
-  <div class="container">
-    <header-bar></header-bar>
-    <div class="leaderboard-container">
-      <div class="leaderboard-title">DAILY LEADERBOARD - GAME PLAYERS</div>
-      <div class="stats-header">
-        <div class="stats-title">ACTIVITY SCORE</div>
-      </div>
-      <div class="metrics-row">
-        <div><div class="metric-label">Total Games</div></div>
-        <div><div class="metric-label">Wins</div></div>
-        <div><div class="metric-label">Defeats</div></div>
-        <div><div class="metric-label">Draws</div></div>
-      </div>
-      <div class="leaderboard-header">
-        <div>Rank</div><div>Player</div><div>Win Rate</div><div>Games</div><div>Wins</div><div>Losses</div><div>Draws</div>
-      </div>
-      <div class="leaderboard-body">
-        <div class="loading">Loading leaderboard data...</div>
-      </div>
-    </div>
-  </div>
-  <cloud-moving></cloud-moving>
-</div>`;
-
-class LEADERBOARD extends HTMLElement {
-  constructor() {
-    super();
-    this.shadow = this.attachShadow({ mode: 'open' });
-    this.shadow.appendChild(template.content.cloneNode(true));
-    const linkElem = document.createElement('link');
-    linkElem.setAttribute('rel', 'stylesheet');
-    linkElem.setAttribute('href', '/src/assets/style/leaderboard-page.css');
-    this.shadow.appendChild(linkElem);
-    this.leaderboardBody = this.shadow.querySelector('.leaderboard-body');
-    this.users = [];
-  }
-
-  connectedCallback() {
-    this.fetchUsers();
-  }
-
-  disconnectedCallback() {
-    console.log('LEADERBOARD is Disconnected');
-  }
-
-  async fetchUsers() {
-    try {
-      const response = await apiFetch('/api/leaderboard/', { method: 'GET' });
-      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-      const users = await response.json();
-      this.users = users.map(user => ({
-        id: user.id,
-        name: sanitizeInput(user.username),
-        avatarUrl: getAvatarUrl(user),
-        totalGames: user.total_games,
-        wins: user.wins,
-        losses: user.losses,
-        draws: user.draws,
-        winRate: user.win_rate,
-      }));
-      this.users.sort((a, b) => b.wins - a.wins);
-      this.renderLeaderboard();
-    } catch (error) {
-      this.leaderboardBody.innerHTML = `<div class="error">Error loading leaderboard: ${escapeHtml(error.message)}</div>`;
+    const main = this.querySelector('.cp-main');
+    const res = await apiFetch('/api/leaderboard/', { method: 'GET' });
+    if (!res.ok) {
+      main.innerHTML = `<div class="cp-error">Unable to load leaderboard.</div>`;
+      return;
     }
-  }
+    const users = await res.json();
 
-  getOrdinalSuffix(number) {
-    const j = number % 10, k = number % 100;
-    if (j === 1 && k !== 11) return "ST";
-    if (j === 2 && k !== 12) return "ND";
-    if (j === 3 && k !== 13) return "RD";
-    return "TH";
-  }
+    main.innerHTML = /*html*/ `
+      <div style="display:grid;gap:1.25rem;">
+        <div>
+          <h1 class="cp-title">Global Leaderboard</h1>
+          <p class="cp-subtitle">Top players ranked by server-verified wins.</p>
+        </div>
 
-  renderLeaderboard() {
-    this.leaderboardBody.innerHTML = this.users.length === 0 ? '<div class="error">No users found</div>' : '';
-    this.users.forEach((user, index) => {
-      const position = index + 1;
-      const suffix = this.getOrdinalSuffix(position);
-      const row = document.createElement('div');
-      row.className = `user-row rank-${position}`;
-      row.innerHTML = `
-        <div class="position">
-          <span class="position-number">${position}</span>
-          <span class="position-suffix">${suffix}</span>
-        </div>
-        <div class="user-info">
-          <img class="avatar" src="${user.avatarUrl}" alt="${user.name}'s avatar">
-          <div class="user-name">${user.name}</div>
-        </div>
-        <div class="score-container">
-          <div class="progress-bar">
-            <div class="progress" style="width: ${user.winRate}%"></div>
-          </div>
-          <div class="score-value">${user.winRate}%</div>
-        </div>
-        <div class="stat-value">${user.totalGames}</div>
-        <div class="stat-value">${user.wins}</div>
-        <div class="stat-value">${user.losses}</div>
-        <div class="stat-value">${user.draws}</div>
-      `;
-      this.leaderboardBody.appendChild(row);
+        <section class="cp-card" style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;font-size:0.9rem;">
+            <thead>
+              <tr style="text-align:left;color:var(--text-secondary);border-bottom:1px solid var(--border-subtle);">
+                <th style="padding:0.65rem;">Rank</th>
+                <th style="padding:0.65rem;">Player</th>
+                <th style="padding:0.65rem;">Games</th>
+                <th style="padding:0.65rem;">Wins</th>
+                <th style="padding:0.65rem;">Losses</th>
+                <th style="padding:0.65rem;">Win Rate</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${
+                users.length === 0
+                  ? `<tr><td colspan="6" style="padding:1.25rem;text-align:center;color:var(--text-secondary);">No players ranked yet.</td></tr>`
+                  : users
+                      .map(
+                        (u, idx) => `
+                        <tr data-user="${escapeHtml(u.username)}" style="cursor:pointer;border-bottom:1px solid var(--border-subtle);">
+                          <td class="mono" style="padding:0.75rem 0.65rem;color:${idx === 0 ? 'var(--warning)' : 'var(--text-secondary)'};font-weight:700;">#${idx + 1}</td>
+                          <td style="padding:0.75rem 0.65rem;display:flex;align-items:center;gap:0.65rem;">
+                            <img class="cp-avatar" src="${getAvatarUrl(u)}" alt="" style="width:32px;height:32px;" />
+                            <span style="font-weight:600;">${escapeHtml(u.username)}</span>
+                          </td>
+                          <td class="mono" style="padding:0.75rem 0.65rem;">${u.total_games}</td>
+                          <td class="mono" style="padding:0.75rem 0.65rem;color:var(--success);">${u.wins}</td>
+                          <td class="mono" style="padding:0.75rem 0.65rem;color:var(--danger);">${u.losses}</td>
+                          <td class="mono" style="padding:0.75rem 0.65rem;color:var(--accent);">${u.win_rate}%</td>
+                        </tr>`
+                      )
+                      .join('')
+              }
+            </tbody>
+          </table>
+        </section>
+      </div>
+    `;
+
+    main.querySelectorAll('tr[data-user]').forEach((row) => {
+      row.addEventListener('click', () => {
+        appState.currentPage = `/users/${encodeURIComponent(row.dataset.user)}`;
+      });
     });
   }
 }
 
-customElements.define('leaderboard-page', LEADERBOARD);
-export default LEADERBOARD;
+customElements.define('leaderboard-page', LeaderboardPage);
+export default LeaderboardPage;

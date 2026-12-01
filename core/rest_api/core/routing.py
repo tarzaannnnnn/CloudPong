@@ -2,7 +2,9 @@ from django.urls import re_path
 from . import consumers
 
 websocket_urlpatterns = [
+    re_path(r'ws/notifications/$', consumers.NotificationConsumer.as_asgi()),
     re_path(r'ws/chat/(?P<room_name>[^/]+)/$', consumers.ChatConsumer.as_asgi()),
     re_path(r'ws/matchmaking/$', consumers.MatchmakingConsumer.as_asgi()),
     re_path(r'ws/game/(?P<room_id>[^/]+)/$', consumers.GameConsumer.as_asgi()),
+    re_path(r'ws/tournament/(?P<tournament_id>\d+)/$', consumers.TournamentConsumer.as_asgi()),
 ]

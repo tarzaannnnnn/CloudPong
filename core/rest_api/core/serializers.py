@@ -98,17 +98,23 @@ class TournamentMatchSerializer(serializers.ModelSerializer):
         model = TournamentMatch
         fields = [
             'id', 'round_name', 'player1_name', 'player2_name',
-            'player1_score', 'player2_score', 'winner_name', 'status',
+            'player1_score', 'player2_score', 'winner_name', 'room_id', 'status',
         ]
 
 
 class TournamentSerializer(serializers.ModelSerializer):
     matches = TournamentMatchSerializer(many=True, read_only=True)
     creator = PublicUserSerializer(read_only=True)
+    participants = PublicUserSerializer(many=True, read_only=True)
+    invited_users = PublicUserSerializer(many=True, read_only=True)
 
     class Meta:
         model = Tournament
-        fields = ['id', 'name', 'creator', 'players', 'status', 'winner', 'created_at', 'matches']
+        fields = [
+            'id', 'name', 'mode', 'size', 'win_score', 'creator',
+            'participants', 'invited_users', 'players', 'status',
+            'winner', 'created_at', 'matches',
+        ]
 
 
 class MessageSerializer(serializers.ModelSerializer):
@@ -118,7 +124,12 @@ class MessageSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Message
-        fields = ['id', 'sender', 'recipient', 'recipient_id', 'content', 'timestamp', 'is_emoji']
+        fields = [
+            'id', 'sender', 'recipient', 'recipient_id',
+            'content', 'message_type', 'metadata', 'is_read',
+            'timestamp', 'is_emoji',
+        ]
+        read_only_fields = ['is_read']
 
     def create(self, validated_data):
         recipient_id = validated_data.pop('recipient_id')
@@ -130,10 +141,15 @@ class MessageSerializer(serializers.ModelSerializer):
         if UserBlock.objects.filter(user=recipient, blocked_user=user).exists() or \
            UserBlock.objects.filter(user=user, blocked_user=recipient).exists():
             raise serializers.ValidationError({'detail': 'Messaging is blocked between these users'})
+        msg_type = validated_data.get('message_type', 'text')
+        if msg_type not in ('text', 'emoji', 'game_invite', 'tournament_invite'):
+            msg_type = 'text'
         return Message.objects.create(
             sender=user,
             recipient=recipient,
             content=validated_data.get('content'),
+            message_type=msg_type,
+            metadata=validated_data.get('metadata') or {},
             is_emoji=validated_data.get('is_emoji', False),
         )
 

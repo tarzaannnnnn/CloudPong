@@ -1,107 +1,115 @@
-import routes from "./routes.js";
-import AuthCheck from "./AuthCheck.js";
+import routes from './routes.js';
+import AuthCheck from './AuthCheck.js';
+import Auth from './Auth.js';
+import Notifications from './Notifications.js';
 
-const loadingOverlay = document.createElement("div");
-loadingOverlay.className = "global-loading-overlay";
-loadingOverlay.innerHTML = `<div class="spinner"></div>`;
-document.body.appendChild(loadingOverlay);
-
-function showLoading(show) {
-  loadingOverlay.classList.toggle("active", show);
+function getAppRoot() {
+  let app = document.querySelector('#app');
+  if (!app) {
+    app = document.createElement('div');
+    app.id = 'app';
+    document.body.appendChild(app);
+  }
+  return app;
 }
 
-function navigateTo(url) {
-  console.log("Navigating to:", url);
-  showLoading(true);
-  history.pushState(null, null, url);
-  document.body.setAttribute("data-route", url);
-  setTimeout(() => routerCore(), 300); // Delay to allow UI feedback
+function matchRoute(pathname) {
+  const pathParts = pathname.split('/').filter(Boolean);
+  let best = null;
+
+  for (const route of routes) {
+    if (route.path === pathname) {
+      return { route, params: {}, score: 100 };
+    }
+    const routeParts = route.path.split('/').filter(Boolean);
+    if (routeParts.length !== pathParts.length) continue;
+
+    const params = {};
+    let staticCount = 0;
+    const ok = routeParts.every((part, i) => {
+      if (part.startsWith(':')) {
+        params[part.slice(1)] = decodeURIComponent(pathParts[i]);
+        return true;
+      }
+      if (part === pathParts[i]) {
+        staticCount++;
+        return true;
+      }
+      return false;
+    });
+    if (ok) {
+      const score = 50 + staticCount * 10;
+      if (!best || score > best.score) best = { route, params, score };
+    }
+  }
+  return best;
 }
 
-const routerCore = async () => {
+async function renderCurrentRoute() {
+  const app = getAppRoot();
+  const pathname = location.pathname;
+  document.body.setAttribute('data-route', pathname);
+
+  app.innerHTML = '<loading-page message="Loading sector..."></loading-page>';
+
   try {
-    const pathname = location.pathname;
-    const isAllowed = await AuthCheck.verify();
-    if (!isAllowed) {
+    const allowed = await AuthCheck.verify();
+    if (!allowed) return;
+
+    const publicRoutes = ['/', '/login', '/signup', '/tfa'];
+    if (!publicRoutes.includes(pathname) && (await Auth.getCurrentUser())) {
+      Notifications.connect();
+    } else if (publicRoutes.includes(pathname)) {
+      Notifications.disconnect();
+    }
+
+    const matched = matchRoute(pathname);
+    if (!matched) {
+      app.innerHTML = `
+        <div class="cp-shell">
+          <div class="cp-main" style="display:flex;align-items:center;justify-content:center;min-height:70vh;">
+            <div class="cp-card" style="text-align:center;max-width:420px;">
+              <h1 class="cp-title">404 — Sector Not Found</h1>
+              <p class="cp-subtitle" style="margin:0.75rem 0 1.25rem;">The coordinates you requested do not exist.</p>
+              <router-link to="/home"><button class="cp-btn cp-btn-primary">Return Home</button></router-link>
+            </div>
+          </div>
+        </div>`;
       return;
     }
 
-    const potentialMatches = routes.map(route => {
-      const routeParts = route.path.split("/").filter(Boolean);
-      const pathParts = pathname.split("/").filter(Boolean);
-      const params = {};
-
-      // If exact match
-      if (route.path === pathname) return { route, isMatch: true, params, matchScore: 100 };
-
-      // Check for dynamic route match
-      if (routeParts.length === pathParts.length) {
-        const isMatch = routeParts.every((part, i) => {
-          if (part.startsWith(":")) {
-            params[part.slice(1)] = pathParts[i];
-            return true;
-          }
-          return part === pathParts[i];
-        });
-        if (isMatch) {
-          // Calculate how many static parts match (higher score for more static matches)
-          const staticMatchCount = routeParts.filter((part, i) => !part.startsWith(":") && part === pathParts[i]).length;
-          return { route, isMatch: true, params, matchScore: 50 + staticMatchCount * 10 };
-        }
-      }
-      return { route, isMatch: false, params: {}, matchScore: 0 };
-    });
-
-    // Sort matches by score (highest first) and take the best match
-    const matches = potentialMatches.filter(m => m.isMatch).sort((a, b) => b.matchScore - a.matchScore);
-    
-    let match = matches[0];
-    if (!match) {
-      console.log("No route match found, showing 404");
-      match = {
-        route: { path: "/404", view: async () => `<router-link to="/">GO HOME</router-link>` },
-        params: {},
-      };
-    }
-
-    console.log("Matched route:", match.route.path, "with params:", match.params);
-    document.body.setAttribute("data-route", pathname);
-
-    let app = document.querySelector("#app");
-    if (!app) {
-      app = document.createElement("div");
-      app.id = "app";
-      document.body.appendChild(app);
-    }
-
-    const view = await match.route.view(match.params);
-    app.innerHTML = view;
-  } catch (error) {
-    console.error("Routing error:", error);
-    const app = document.querySelector("#app") || document.createElement("div");
-    app.id = "app";
-    app.innerHTML = "<h1>Error Loading Page</h1>";
-    if (!document.querySelector("#app")) document.body.appendChild(app);
-  } finally {
-    setTimeout(() => showLoading(false), 300);
+    const html = await matched.route.view(matched.params);
+    app.innerHTML = html;
+  } catch (err) {
+    console.error('Routing error:', err);
+    app.innerHTML = `
+      <div class="cp-shell">
+        <div class="cp-main" style="display:flex;align-items:center;justify-content:center;min-height:70vh;">
+          <div class="cp-card" style="text-align:center;max-width:420px;">
+            <h1 class="cp-title">Navigation Error</h1>
+            <p class="cp-subtitle" style="margin:0.75rem 0 1.25rem;">Unable to load this page.</p>
+            <router-link to="/home"><button class="cp-btn cp-btn-primary">Go Home</button></router-link>
+          </div>
+        </div>
+      </div>`;
   }
-};
+}
+
+function navigateTo(url) {
+  if (`${location.pathname}${location.search}` === url) return;
+  history.pushState(null, null, url);
+  renderCurrentRoute();
+}
 
 const Router = {
   init: () => {
-    window.addEventListener("stateChanged", (e) => {
-      console.log("State changed event:", e.detail.value);
-      navigateTo(e.detail.value);
+    window.addEventListener('stateChanged', (e) => {
+      if (e.detail?.value) navigateTo(e.detail.value);
     });
-
-    window.addEventListener("popstate", () => {
-      console.log("Popstate event, new path:", location.pathname);
-      document.body.setAttribute("data-route", location.pathname);
-      routerCore();
+    window.addEventListener('popstate', () => {
+      renderCurrentRoute();
     });
-
-    document.body.setAttribute("data-route", location.pathname);
-    routerCore();
+    renderCurrentRoute();
   },
 };
 

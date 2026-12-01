@@ -1,475 +1,74 @@
-const template = document.createElement("template")
-template.innerHTML = /*html*/ `
-<div id="select-game" class="select-game">
-    <div class="container">
-       
-      <header-bar></header-bar>
-      
-      <div class="page-title-container" data-text="SELECT GAME MODE">
-        <h1 class="page-title" data-text="SELECT GAME MODE">SELECT GAME MODE</h1>
-        <div class="title-glow"></div>
-        <div class="title-particles"></div>
-      </div>
-      
-      <main class="game-options">
-            <div class="game-option" id="play-online">
-                <div class="option-content">
-                    <div class="option-shine"></div>
-                    <div class="option-particles"></div>
-                    <img class="option-image" src="/src/assets/images/pingpongPlayer.png" alt="Online multiplayer mode" loading="lazy">
-                    <div class="option-controls">
-                        <h3>Play Online</h3>
-                        <p class="option-description">Real-time 1v1 matchmaking</p>
-                        <span class="action-btn">
-                            <ion-icon name="globe-outline"></ion-icon>
-                            <span class="action-glow"></span>
-                        </span>
-                    </div>
-                    <div class="option-overlay"></div>
-                </div>
-            </div>
-            <div class="game-option" id="tournament">
-                <div class="option-content">
-                    <div class="option-shine"></div>
-                    <div class="option-particles"></div>
-                    <img class="option-image" src="/src/assets/images/charachters/home_main/home_characters/store.png" alt="Tournament mode" loading="lazy">
-                    <div class="option-controls">
-                        <h3>Tournament</h3>
-                        <p class="option-description">Compete in structured brackets</p>
-                        <span class="action-btn">
-                            <ion-icon name="trophy-outline"></ion-icon>
-                            <span class="action-glow"></span>
-                        </span>
-                    </div>
-                    <div class="option-overlay"></div>
-                </div>
-            </div>
-            <div class="game-option" id="play-offline">
-                <div class="option-content">
-                    <div class="option-shine"></div>
-                    <div class="option-particles"></div>
-                    <img class="option-image" src="/src/assets/images/pingpongPlayer.png" alt="Play offline mode" loading="lazy">
-                    <div class="option-controls">
-                        <h3>Play Offline</h3>
-                        <p class="option-description">Local 2-player competition</p>
-                        <span class="action-btn">
-                            <ion-icon name="people-outline"></ion-icon>
-                            <span class="action-glow"></span>
-                        </span>
-                    </div>
-                    <div class="option-overlay"></div>
-                </div>
-            </div>
-            <div class="game-option" id="play-ai">
-                <div class="option-content">
-                    <div class="option-shine"></div>
-                    <div class="option-particles"></div>
-                    <img class="option-image" src="/src/assets/images/charachters/home_main/home_characters/my_dashboard.png" alt="Play with AI mode" loading="lazy">
-                    <div class="option-controls">
-                        <h3>Play with AI</h3>
-                        <p class="option-description">Challenge our intelligent CPU</p>
-                        <span class="action-btn">
-                            <ion-icon name="hardware-chip-outline"></ion-icon>
-                            <span class="action-glow"></span>
-                        </span>
-                    </div>
-                    <div class="option-overlay"></div>
-                </div>
-            </div>
-        </main>
-    </div>
-    
-    <div class="floating-elements">
-      <div class="floating-element" style="--delay: 0s; --size: 30px; --top: 10%; --left: 5%;"><ion-icon name="trophy"></ion-icon></div>
-      <div class="floating-element" style="--delay: 2s; --size: 20px; --top: 20%; --left: 80%;"><ion-icon name="people"></ion-icon></div>
-      <div class="floating-element" style="--delay: 1s; --size: 25px; --top: 70%; --left: 90%;"><ion-icon name="hardware-chip"></ion-icon></div>
-      <div class="floating-element" style="--delay: 3s; --size: 35px; --top: 85%; --left: 15%;"><ion-icon name="game-controller"></ion-icon></div>
-      <div class="floating-element" style="--delay: 0.5s; --size: 22px; --top: 45%; --left: 45%;"><ion-icon name="medal"></ion-icon></div>
-    </div>
-    
-    <div class="background-grid"></div>
-	<cloud-moving cloudCount="10"></cloud-moving> 
-</div>`
+import appState from '../services/State.js';
 
-class SelectGame extends HTMLElement {
-  constructor() {
-    super()
-    this.shadow = this.attachShadow({ mode: "open" })
-    this.currentTheme = null
-  }
-
+class SelectGameModePage extends HTMLElement {
   connectedCallback() {
-    this.shadow.appendChild(template.content.cloneNode(true))
-    
-    const linkElem = document.createElement("link");
-    linkElem.setAttribute("rel", "stylesheet");
-    linkElem.setAttribute("href", "/src/assets/style/selectgamemode-page.css");
-    this.shadow.appendChild(linkElem);
-    
-    // Set default theme
-    this.setTheme("default")
+    this.innerHTML = /*html*/ `
+      <div class="cp-shell">
+        <header-bar></header-bar>
+        <main class="cp-main">
+          <div style="display:grid;gap:1.5rem;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:1rem;">
+              <div>
+                <h1 class="cp-title">Select Game Mode</h1>
+                <p class="cp-subtitle">All physics, AI, and scoring run authoritatively on the server.</p>
+              </div>
+              <div style="display:flex;align-items:center;gap:0.65rem;">
+                <label class="cp-label" for="winScore" style="margin:0;">Target Score:</label>
+                <select class="cp-select" id="winScore" style="width:auto;">
+                  <option value="5" selected>5 pts</option>
+                  <option value="7">7 pts</option>
+                  <option value="11">11 pts</option>
+                </select>
+              </div>
+            </div>
 
-    // Setup event listeners
-    this.setupEventListeners()
-    
-    // Add custom animations
-    this.setupAnimations()
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1rem;">
+              <div class="cp-card" data-mode="/onlinegame" style="cursor:pointer;display:grid;gap:0.75rem;">
+                <span class="cp-badge" style="width:fit-content;">Multiplayer</span>
+                <h2 style="font-size:1.25rem;">Online 1v1</h2>
+                <p class="cp-subtitle" style="font-size:0.88rem;">Enter matchmaking queue or join a friend's invite room. Mouse, touch, or keyboard controls.</p>
+                <button class="cp-btn cp-btn-primary" style="width:fit-content;">Queue Match</button>
+              </div>
 
-    // Set highlighted option by default without navigating
-    setTimeout(() => {
-      // Just visually select the AI option without triggering navigation
-      const aiOption = this.shadow.getElementById("play-ai")
-      if (aiOption) {
-        const allOptions = this.shadow.querySelectorAll(".game-option")
-        allOptions.forEach((option) => option.classList.remove("active"))
-        aiOption.classList.add("active")
-        this.setTheme("earth")
-      }
-    }, 100)
-  }
+              <div class="cp-card" data-mode="/tournament" style="cursor:pointer;display:grid;gap:0.75rem;">
+                <span class="cp-badge" style="width:fit-content;">4P & 8P Brackets</span>
+                <h2 style="font-size:1.25rem;">Tournament</h2>
+                <p class="cp-subtitle" style="font-size:0.88rem;">Create an Online Tournament with friend invites or run a Local Bracket on one keyboard.</p>
+                <button class="cp-btn cp-btn-primary" style="width:fit-content;">Open Brackets</button>
+              </div>
 
-  setupEventListeners() {
-    // Get all game option elements
-    const gameOptions = this.shadow.querySelectorAll(".game-option")
+              <div class="cp-card" data-mode="/localgame" style="cursor:pointer;display:grid;gap:0.75rem;">
+                <span class="cp-badge" style="width:fit-content;">Same Keyboard</span>
+                <h2 style="font-size:1.25rem;">Local 2-Player</h2>
+                <p class="cp-subtitle" style="font-size:0.88rem;">Play head-to-head on one device (W/S vs ↑/↓) backed by server physics.</p>
+                <button class="cp-btn" style="width:fit-content;">Start Local</button>
+              </div>
 
-    // Add click and hover event listeners to each option
-    gameOptions.forEach((option) => {
-      option.addEventListener("click", (e) => {
-        this.handleOptionClick(e.currentTarget.id)
-      })
+              <div class="cp-card" data-mode="/aigame" style="cursor:pointer;display:grid;gap:0.75rem;">
+                <span class="cp-badge" style="width:fit-content;">Server CPU</span>
+                <h2 style="font-size:1.25rem;">Play vs AI</h2>
+                <p class="cp-subtitle" style="font-size:0.88rem;">Face Easy, Medium, or Hard server-side AI opponents to sharpen your reflexes.</p>
+                <button class="cp-btn" style="width:fit-content;">Challenge CPU</button>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    `;
 
-      // Add hover events for theme changes
-      option.addEventListener("mouseenter", (e) => {
-        const optionId = e.currentTarget.id
-        if (optionId === "tournament") {
-          this.setTheme("fire")
-        } else if (optionId === "play-offline") {
-          this.setTheme("water")
-        } else if (optionId === "play-ai") {
-          this.setTheme("earth")
+    const scoreEl = this.querySelector('#winScore');
+    this.querySelectorAll('[data-mode]').forEach((card) => {
+      card.addEventListener('click', () => {
+        const target = card.dataset.mode;
+        if (target === '/tournament') {
+          appState.currentPage = '/tournament';
+        } else {
+          appState.currentPage = `${target}?win_score=${encodeURIComponent(scoreEl.value)}`;
         }
-      })
-
-      // Reset theme when mouse leaves
-      option.addEventListener("mouseleave", () => {
-        // Only reset if the option is not active
-        if (!option.classList.contains("active")) {
-          this.setTheme("default")
-        }
-      })
-    })
-
-    // Add back button functionality
-    const backButton = this.shadow.querySelector(".back-button")
-    if (backButton) {
-      backButton.addEventListener("click", () => {
-        this.goBack()
-      })
-    }
-  }
-
-  setupAnimations() {
-    // Create particle animation for each option
-    const createParticles = (container, count, colors) => {
-      const particlesContainer = container.querySelector('.option-particles')
-      if (!particlesContainer) return
-      
-      particlesContainer.innerHTML = ''
-      
-      for (let i = 0; i < count; i++) {
-        const particle = document.createElement('div')
-        particle.className = 'particle'
-        
-        // Random properties
-        const size = 2 + Math.random() * 4
-        const posX = Math.random() * 100
-        const posY = Math.random() * 100
-        const delay = Math.random() * 5
-        const duration = 1 + Math.random() * 2
-        const color = colors[Math.floor(Math.random() * colors.length)]
-        
-        // Apply styles
-        particle.style.width = `${size}px`
-        particle.style.height = `${size}px`
-        particle.style.left = `${posX}%`
-        particle.style.top = `${posY}%`
-        particle.style.background = color
-        particle.style.animationDelay = `${delay}s`
-        particle.style.animationDuration = `${duration}s`
-        
-        particlesContainer.appendChild(particle)
-      }
-    }
-    
-    // Simple function to handle title hover effects
-    const setupTitleHoverEffect = () => {
-      const titleContainer = this.shadow.querySelector('.page-title-container')
-      const title = this.shadow.querySelector('.page-title')
-      
-      if (titleContainer && title) {
-        titleContainer.addEventListener('mouseenter', () => {
-          title.classList.add('title-hover')
-        })
-        
-        titleContainer.addEventListener('mouseleave', () => {
-          title.classList.remove('title-hover')
-        })
-      }
-    }
-    
-    // Set up particles for each game option
-    const gameOptions = this.shadow.querySelectorAll('.game-option')
-    gameOptions.forEach((option) => {
-      let colors = ['#ffffff']
-      
-      if (option.id === 'tournament') {
-        colors = ['#ff5722', '#ff9800', '#ffcc80']
-      } else if (option.id === 'play-offline') {
-        colors = ['#29b6f6', '#4fc3f7', '#81d4fa']
-      } else if (option.id === 'play-ai') {
-        colors = ['#66bb6a', '#81c784', '#a5d6a7']
-      }
-      
-      createParticles(option, 15, colors)
-    })
-    
-    // Setup simplified title hover effect
-    setupTitleHoverEffect()
-    
-    // Add continuous pulsing animation to the title
-    const titleGlow = this.shadow.querySelector('.title-glow')
-    if (titleGlow) {
-      // Apply the pulse class immediately for continuous animation
-      titleGlow.classList.add('pulse')
-      
-      // Add special effect when hovering over the title
-      const titleContainer = this.shadow.querySelector('.page-title-container')
-      if (titleContainer) {
-        titleContainer.addEventListener('mouseenter', () => {
-          // Intensify the glow on hover
-          titleGlow.style.opacity = '0.9'
-          titleGlow.style.filter = 'blur(18px)'
-        })
-        
-        titleContainer.addEventListener('mouseleave', () => {
-          // Return to normal glow when not hovering
-          titleGlow.style.opacity = '0.6'
-          titleGlow.style.filter = 'blur(10px)'
-        })
-      }
-    }
-    
-    // Add hover effect for game options
-    gameOptions.forEach((option) => {
-      const actionBtn = option.querySelector('.action-btn')
-      if (actionBtn) {
-        actionBtn.addEventListener('mouseenter', () => {
-          const glow = actionBtn.querySelector('.action-glow')
-          if (glow) {
-            glow.style.opacity = '1'
-            glow.classList.add('pulse')
-          }
-        })
-        
-        actionBtn.addEventListener('mouseleave', () => {
-          const glow = actionBtn.querySelector('.action-glow')
-          if (glow) {
-            glow.style.opacity = '0.5'
-            glow.classList.remove('pulse')
-          }
-        })
-      }
-    })
-    
-    // Animate the floating elements
-    this.animateFloatingElements()
-    
-    // Periodically refresh option particles only
-    this.animationIntervals = []
-    const refreshInterval = setInterval(() => {
-      gameOptions.forEach((option) => {
-        let colors = ['#ffffff']
-        
-        if (option.id === 'tournament') {
-          colors = ['#ff5722', '#ff9800', '#ffcc80']
-        } else if (option.id === 'play-offline') {
-          colors = ['#29b6f6', '#4fc3f7', '#81d4fa']
-        } else if (option.id === 'play-ai') {
-          colors = ['#66bb6a', '#81c784', '#a5d6a7']
-        }
-        
-        createParticles(option, 10, colors) // Reduced particle count
-      })
-    }, 15000) // Reduced refresh frequency
-    
-    this.animationIntervals.push(refreshInterval)
-  }
-  
-  animateFloatingElements() {
-    const elements = this.shadow.querySelectorAll('.floating-element')
-    elements.forEach(element => {
-      // Set random movement animation
-      const randomX = 10 + Math.random() * 10
-      const randomY = 10 + Math.random() * 10
-      const randomDuration = 5 + Math.random() * 10
-      
-      element.style.animation = `float-element ${randomDuration}s ease-in-out infinite alternate, rotate ${randomDuration * 2}s linear infinite`
-      element.style.setProperty('--move-x', `${randomX}px`)
-      element.style.setProperty('--move-y', `${randomY}px`)
-    })
-  }
-  
-  handleOptionClick(optionId, shouldNavigate = true) {
-    console.log(`Selected option: ${optionId}`)
-
-    // Add active class to the clicked option
-    const selectedOption = this.shadow.getElementById(optionId)
-
-    // Remove active class from all options first
-    const allOptions = this.shadow.querySelectorAll(".game-option")
-    allOptions.forEach((option) => option.classList.remove("active"))
-
-    // Add active class to the selected option
-    selectedOption.classList.add("active")
-
-    // Only navigate if explicitly requested (user click)
-    if (shouldNavigate) {
-      // Handle redirection based on option selected
-      if (optionId === "play-online") {
-        window.dispatchEvent(new CustomEvent('stateChanged', {
-          detail: { value: '/onlinegame' }
-        }))
-      } else if (optionId === "play-ai") {
-        // Redirect to AI game
-        window.dispatchEvent(new CustomEvent('stateChanged', {
-          detail: { value: '/aigame' }
-        }))
-      } else if (optionId === "play-offline") {
-        // Redirect to local game
-        window.dispatchEvent(new CustomEvent('stateChanged', {
-          detail: { value: '/localgame' }
-        }))
-      } else if (optionId === "tournament") {
-        // Redirect to tournament mode
-        window.dispatchEvent(new CustomEvent('stateChanged', {
-          detail: { value: '/tournament' }
-        }))
-      }
-    }
-
-    // Dispatch a custom event with the selected option
-    const event = new CustomEvent("gameOptionSelected", {
-      detail: { option: optionId },
-      bubbles: true,
-      composed: true,
-    })
-
-    this.dispatchEvent(event)
-  }
-
-  setTheme(theme) {
-    // Skip if it's the same theme
-    if (this.currentTheme === theme) return
-
-    const selectGameElement = this.shadow.querySelector(".select-game")
-
-    // Remove all theme classes
-    selectGameElement.classList.remove("water-theme", "fire-theme", "earth-theme")
-
-    // Add new theme class
-    if (theme === "water") {
-      selectGameElement.classList.add("water-theme")
-    } else if (theme === "fire") {
-      selectGameElement.classList.add("fire-theme")
-    } else if (theme === "earth") {
-      selectGameElement.classList.add("earth-theme")
-    }
-
-    // Update current theme
-    this.currentTheme = theme
-
-    // Dispatch theme change event
-    const event = new CustomEvent("themeChanged", {
-      detail: { theme },
-      bubbles: true,
-      composed: true,
-    })
-
-    this.dispatchEvent(event)
-  }
-
-  goBack() {
-    console.log("Going back to previous page")
-    // Dispatch a custom event for navigation
-    const event = new CustomEvent("navigateBack", {
-      bubbles: true,
-      composed: true,
-    })
-
-    this.dispatchEvent(event)
-  }
-
-  // Public method to programmatically select a game option
-  // shouldNavigate parameter determines if selection should trigger navigation
-  selectOption(optionId, shouldNavigate = true) {
-    if (["tournament", "play-offline", "play-ai"].includes(optionId)) {
-      this.handleOptionClick(optionId, shouldNavigate)
-    } else {
-      console.error(`Invalid option ID: ${optionId}`)
-    }
-  }
-
-  // Public method to programmatically set theme
-  changeTheme(theme) {
-    if (["default", "water", "fire", "earth"].includes(theme)) {
-      this.setTheme(theme)
-    } else {
-      console.error(`Invalid theme: ${theme}`)
-    }
-  }
-
-  disconnectedCallback() {
-    console.log("SelectGame component disconnected")
-
-    // Clean up event listeners if needed
-    const gameOptions = this.shadow.querySelectorAll(".game-option")
-    gameOptions.forEach((option) => {
-      option.removeEventListener("click", this.handleOptionClick)
-      option.removeEventListener("mousemove", null)
-      option.removeEventListener("mouseleave", null)
-    })
-
-    const backButton = this.shadow.querySelector(".back-button")
-    if (backButton) {
-      backButton.removeEventListener("click", this.goBack)
-    }
-    
-    const pageTitle = this.shadow.querySelector('.page-title')
-    if (pageTitle) {
-      pageTitle.removeEventListener('mouseover', null)
-      pageTitle.removeEventListener('mouseleave', null)
-    }
-    
-    // Clear any animation intervals
-    if (this.animationIntervals) {
-      this.animationIntervals.forEach(interval => clearInterval(interval))
-    }
-  }
-
-  static get observedAttributes() {
-    return ["theme", "selected-option"]
-  }
-
-  attributeChangedCallback(name, oldValue, newValue) {
-    if (name === "theme" && oldValue !== newValue) {
-      this.changeTheme(newValue)
-    }
-
-    if (name === "selected-option" && oldValue !== newValue) {
-      this.selectOption(newValue)
-    }
+      });
+    });
   }
 }
 
-customElements.define("select-game", SelectGame)
-export default SelectGame
+customElements.define('select-game', SelectGameModePage);
+export default SelectGameModePage;

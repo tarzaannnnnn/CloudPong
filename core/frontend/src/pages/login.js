@@ -1,193 +1,82 @@
-import appState from "../services/State.js";
-import { apiFetch } from "../services/API.js";
-
-let template = document.createElement("template");
-template.innerHTML = /*html*/ `
-<div id="login-page" class="loginPage">
-    <div class="container">
-      <form class="form shadow">
-        <div class="form-header">
-          <span><img src="/src/assets/images/42_logo.svg" alt="logo" /></span>
-          <h2 class="title">Login Page</h2>
-          <p class="slugan">Enter your email or username and password to access your account</p>
-        </div>
-        <div class="form-body">
-          <div class="form-group">
-              <div class="form-field">
-                <label for="identifier">Email or Username</label>
-                <input type="text" class="identifier" id="identifier" autofocus name="identifier" 
-                       placeholder="Email or Username" autocomplete="email username" 
-                       title="Enter your email or username" required 
-                       aria-describedby="identifier-error">
-                <p class="error" id="identifier-error" hidden>Please enter a valid email or username.</p>
-              </div>
-              <div class="form-field">
-                <label for="password">Password</label>
-                <input type="password" class="password" id="password" name="password" 
-                       placeholder="Password" autocomplete="current-password" required minlength="8" 
-                       aria-describedby="password-error">
-                <p class="error" id="password-error" hidden>Password must be at least 8 characters long.</p>
-              </div>
-              <div class="form-field">
-                <button class="btn_submit" type="submit">
-                  <span class="btn-text">Login</span>
-                  <span class="spinner" hidden></span>
-                </button>
-              </div>
-              <div class="form-field">
-                <p class="api-message" id="api-message" hidden></p>
-              </div>
-          </div>
-        </div>
-      </form>
-      <div class="form-footer">
-        <div class="signup">
-          <p>
-            <router-link to="/signup" kind="route">
-               <span slot="title">Don't have an account? Sign up</span>
-               <span slot="icon">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-6">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 8.25H7.5a2.25 2.25 0 0 0-2.25 2.25v9a2.25 2.25 0 0 0 2.25 2.25h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25H15M9 12l3 3m0 0 3-3m-3 3V2.25" />
-                </svg>
-               </span>
-            </router-link>
-          </p>
-        </div>
-      </div>
-    </div>
-    <cloud-moving></cloud-moving>
-</div>
-`;
+import { apiFetch } from '../services/API.js';
+import appState from '../services/State.js';
 
 class LoginPage extends HTMLElement {
-  constructor() {
-    super();
-    this.shadow = this.attachShadow({ mode: "open" });
-    const linkElem = document.createElement("link");
-    linkElem.setAttribute("rel", "preload");
-    linkElem.setAttribute("as", "style");
-    linkElem.setAttribute("onload", "this.onload=null;this.rel='stylesheet'");
-    linkElem.setAttribute("href", "/src/assets/style/login-page.css");
-    this.shadow.appendChild(linkElem);
-  }
-
   connectedCallback() {
-    this.shadow.appendChild(template.content.cloneNode(true));
-    this.setFormBinding(this.shadow.querySelector("form"));
-  }
+    this.innerHTML = /*html*/ `
+      <div class="cp-shell" style="justify-content:center;align-items:center;padding:2rem;">
+        <form class="cp-card" id="loginForm" style="width:min(420px,94vw);display:grid;gap:1.15rem;">
+          <div>
+            <h1 class="cp-title" style="font-size:1.5rem;">Sign in to CloudPong</h1>
+            <p class="cp-subtitle" style="margin-top:0.25rem;">Enter your username or email and password.</p>
+          </div>
 
-  disconnectedCallback() {}
+          <div id="errBox" class="cp-error" hidden></div>
 
-  static async checkAuthentication() {
-    try {
-      const response = await apiFetch('/api/auth/is_authenticated/', { method: 'GET' });
-      return response.ok;
-    } catch {
-      return false;
-    }
-  }
+          <div>
+            <label class="cp-label" for="identifier">Username or Email</label>
+            <input class="cp-input" id="identifier" type="text" autocomplete="username" required />
+          </div>
 
-  showMessage(message, type = "error") {
-    const messageElement = this.shadow.querySelector("#api-message");
-    if (messageElement) {
-      messageElement.textContent = message;
-      messageElement.className = `api-message ${type}`;
-      messageElement.hidden = false;
-      setTimeout(() => (messageElement.hidden = true), 5000);
-    }
-  }
+          <div>
+            <label class="cp-label" for="password">Password</label>
+            <input class="cp-input" id="password" type="password" autocomplete="current-password" minlength="8" required />
+          </div>
 
-  setFormBinding(form) {
-    if (!form) return;
+          <button class="cp-btn cp-btn-primary" id="submitBtn" type="submit" style="width:100%;padding:0.72rem;">
+            Sign In
+          </button>
 
-    const errors = {
-      identifier: this.shadow.querySelector("#identifier-error"),
-      password: this.shadow.querySelector("#password-error"),
-    };
+          <p class="cp-subtitle" style="text-align:center;font-size:0.86rem;">
+            New here? <router-link to="/signup"><span style="color:var(--accent);font-weight:600;">Create an account</span></router-link>
+          </p>
+        </form>
+      </div>
+    `;
 
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
+    const form = this.querySelector('#loginForm');
+    const errBox = this.querySelector('#errBox');
+    const submitBtn = this.querySelector('#submitBtn');
 
-      if (!form.checkValidity()) {
-        this.shadow.querySelector(".loginPage").classList.add("shake");
-        setTimeout(() => this.shadow.querySelector(".loginPage").classList.remove("shake"), 155);
-        return;
-      }
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errBox.hidden = true;
+      const identifier = this.querySelector('#identifier').value.trim();
+      const password = this.querySelector('#password').value;
 
-      const submitButton = form.querySelector(".btn_submit");
-      const originalText = submitButton.querySelector(".btn-text").textContent;
-      submitButton.querySelector(".btn-text").textContent = "Logging in...";
-      submitButton.querySelector(".spinner").hidden = false;
-      submitButton.disabled = true;
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Signing in...';
 
       try {
-        const identifierValue = form.querySelector("#identifier").value.trim();
-        const isEmail = identifierValue.includes('@');
-        const userData = {
-          [isEmail ? 'email' : 'username']: identifierValue,
-          password: form.querySelector("#password").value,
-        };
+        const payload = identifier.includes('@')
+          ? { email: identifier, password }
+          : { username: identifier, password };
 
-        const response = await apiFetch('/api/auth/login/', {
+        const res = await apiFetch('/api/auth/login/', {
           method: 'POST',
-          body: JSON.stringify(userData),
+          body: JSON.stringify(payload),
         });
-
-        if (!response.ok) {
-          const errorData = await response.json().catch(() => ({}));
-          throw new Error(errorData.error || errorData.detail || 'Invalid credentials');
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || data.detail || 'Invalid credentials');
         }
-
-        const data = await response.json();
 
         if (data.status === '2fa_required') {
           sessionStorage.setItem('tfa_pending', '1');
-          this.showMessage("2FA required. Redirecting to verification...", "info");
           appState.currentPage = '/tfa';
         } else {
           sessionStorage.removeItem('tfa_pending');
-          this.showMessage("Login successful! Redirecting...", "success");
-          form.reset();
           appState.currentPage = '/home';
         }
-      } catch (error) {
-        console.error('Form login error:', error);
-        this.showMessage(error.message || "Login failed. Please check your credentials.", "error");
-        submitButton.querySelector(".btn-text").textContent = originalText;
-        submitButton.querySelector(".spinner").hidden = true;
-        submitButton.disabled = false;
-      }
-    });
-
-    Array.from(form.elements).forEach((element) => {
-      if (element.name) {
-        element.addEventListener("input", () => {
-          const error = errors[element.name];
-          if (!element.validity.valid && element.value !== "") {
-            error.hidden = false;
-          } else {
-            error.hidden = true;
-            element.setCustomValidity("");
-          }
-        });
-
-        ["input", "change", "paste"].forEach((event) => {
-          element.addEventListener(event, () => {
-            form.checkValidity()
-              ? form.querySelector(".btn_submit").classList.add("active")
-              : form.querySelector(".btn_submit").classList.remove("active");
-          });
-        });
+      } catch (err) {
+        errBox.textContent = err.message || 'Login failed';
+        errBox.hidden = false;
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Sign In';
       }
     });
   }
-
-  static get observedAttributes() {
-    return [];
-  }
-
-  attributeChangedCallback(name, oldValue, newValue) {}
 }
 
-customElements.define("login-page", LoginPage);
+customElements.define('login-page', LoginPage);
 export default LoginPage;

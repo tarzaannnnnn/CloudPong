@@ -1,497 +1,164 @@
-import appState from "../services/State.js";
-import { apiFetch } from "../services/API.js";
-import { getAvatarUrl } from "../utils/avatar.js";
+import { apiFetch } from '../services/API.js';
+import Auth from '../services/Auth.js';
+import appState from '../services/State.js';
+import { getAvatarUrl } from '../utils/avatar.js';
+import { escapeHtml } from '../utils/sanitize.js';
 
-let template = document.createElement("template");
-template.innerHTML = /*html*/`
-<div id="profile-page" class="profile-page">
-  <div class="container">
-    <header-bar></header-bar>
-    <div class="container-content">
-      <div class="profile-header">
-        <h1>USER SETTINGS</h1>
-      </div>
-      <div class="profile-content">
-        <div class="profile-content-infos">
-          <div class="profile-content-infos-header">
-            <div class="profile-content-infos-header-username">
-              <h2>
-                <span>Hi, </span>
-                <span class="ownerName" id="displayUsername">Loading...</span>
-                <span class="wavingHand">👋🏽</span>
-              </h2>
-            </div>
-            <div class="profile-content-infos-message">
-              <p>Manage your details, view your game statistics, and change your security settings</p>
+class SettingsPage extends HTMLElement {
+  async connectedCallback() {
+    this.innerHTML = `
+      <div class="cp-shell">
+        <header-bar></header-bar>
+        <main class="cp-main">
+          <loading-page inline message="Loading settings..."></loading-page>
+        </main>
+      </div>`;
+
+    const main = this.querySelector('.cp-main');
+    const res = await apiFetch('/api/users/me/', { method: 'GET' });
+    if (!res.ok) {
+      appState.currentPage = '/login';
+      return;
+    }
+    const user = await res.json();
+
+    main.innerHTML = /*html*/ `
+      <div style="display:grid;gap:1.5rem;max-width:760px;margin:0 auto;">
+        <section class="cp-card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1.25rem;">
+          <div style="display:flex;align-items:center;gap:1rem;">
+            <img id="avatarPreview" class="cp-avatar" src="${getAvatarUrl(user)}" alt="" style="width:72px;height:72px;" />
+            <div>
+              <h1 class="cp-title" style="font-size:1.45rem;">Account Settings</h1>
+              <p class="cp-subtitle">@${escapeHtml(user.username)}</p>
             </div>
           </div>
+          <label class="cp-btn" style="cursor:pointer;">
+            Upload Avatar
+            <input id="avatarInput" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+          </label>
+        </section>
 
-          <section class="profile-content-infos-details">
-            <div class="profilePictureChanger">
-              <div class="picturChanger">
-                <img src="/src/assets/images/default.jpg" alt="Profile Picture" class="profilePicture" id="profileImage">
-                <div class="changePicture">
-                  <label for="file" class="changePictureIcon">
-                    <input type="file" class="file-input" id="file" accept="image/*" />
-                    <ion-icon name="camera-outline" size="large" aria-hidden="true" aria-label="Change Personal Picture"></ion-icon>
-                  </label>
-                </div>
-              </div>
-              <div class="userBasicInfo">
-                <div class="userFullName" id="displayFullName">Loading...</div>
-                <div class="userPhoneNumber" id="displayPhone">Loading...</div>
-                <div class="userStats">
-                  <div class="stat-item">
-                    <span class="stat-label">Games</span>
-                    <span class="stat-value" id="totalGames">0</span>
-                  </div>
-                  <div class="stat-item">
-                    <span class="stat-label">Wins</span>
-                    <span class="stat-value" id="totalWins">0</span>
-                  </div>
-                  <div class="stat-item">
-                    <span class="stat-label">Win Rate</span>
-                    <span class="stat-value" id="winRate">0%</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+        <div id="feedback" hidden></div>
 
-            <div class="profileGeneralInfo">
-              <div class="title-box">
-                <p>General Information</p>
-              </div>
-              <div class="field-container">
-                <div class="form-field">
-                  <label for="firstname">First Name</label>
-                  <input type="text" class="input-field" id="firstname" name="firstname" placeholder="Enter your first name" autocomplete="given-name" pattern="[a-zA-Z]{3,20}" title="Enter your first name (3-20 letters)" required tabindex="1">
-                  <p class="error hidden" id="firstname-error">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="error-icon">
-                      <path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.253a.25.25 0 0 1 .244.304l-.459 2.066A1.75 1.75 0 0 0 10.747 15H11a.75.75 0 0 0 0-1.5h-.253a.25.25 0 0 1-.244-.304l.459-2.066A1.75 1.75 0 0 0 9.253 9H9Z" clip-rule="evenodd" />
-                    </svg>
-                    Please enter a valid first name (3-20 letters)
-                  </p>
-                </div>
-                <div class="form-field">
-                  <label for="lastname">Last Name</label>
-                  <input type="text" class="input-field" id="lastname" name="lastname" placeholder="Enter your last name" autocomplete="family-name" pattern="[a-zA-Z]{3,20}" title="Enter your last name (3-20 letters)" required tabindex="2">
-                  <p class="error hidden" id="lastname-error">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="error-icon">
-                      <path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.253a.25.25 0 0 1 .244.304l-.459 2.066A1.75 1.75 0 0 0 10.747 15H11a.75.75 0 0 0 0-1.5h-.253a.25.25 0 0 1-.244-.304l.459-2.066A1.75 1.75 0 0 0 9.253 9H9Z" clip-rule="evenodd" />
-                    </svg>
-                    Please enter a valid last name (3-20 letters)
-                  </p>
-                </div>
-                <div class="form-field">
-                  <label for="username">Username</label>
-                  <input type="text" class="input-field" id="username" name="username" placeholder="Enter your username" autocomplete="username" pattern="[a-zA-Z0-9_]{3,20}" title="Enter your username (3-20 alphanumeric characters or underscores)" required tabindex="3">
-                  <p class="error hidden" id="username-error">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="error-icon">
-                      <path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.253a.25.25 0 0 1 .244.304l-.459 2.066A1.75 1.75 0 0 0 10.747 15H11a.75.75 0 0 0 0-1.5h-.253a.25.25 0 0 1-.244-.304l.459-2.066A1.75 1.75 0 0 0 9.253 9H9Z" clip-rule="evenodd" />
-                    </svg>
-                    Please enter a valid username (3-20 alphanumeric characters or underscores)
-                  </p>
-                </div>
-              </div>
-              <div class="update-row">
-                <button id="updateGeneralBtn" class="update-btn">Update Information</button>
-              </div>
+        <form id="profileForm" class="cp-card" style="display:grid;gap:1rem;">
+          <h2 style="font-size:1.05rem;">Profile & Contact</h2>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
+            <div>
+              <label class="cp-label" for="firstName">First Name</label>
+              <input class="cp-input" id="firstName" value="${escapeHtml(user.first_name || '')}" />
             </div>
+            <div>
+              <label class="cp-label" for="lastName">Last Name</label>
+              <input class="cp-input" id="lastName" value="${escapeHtml(user.last_name || '')}" />
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
+            <div>
+              <label class="cp-label" for="username">Username</label>
+              <input class="cp-input" id="username" value="${escapeHtml(user.username || '')}" required />
+            </div>
+            <div>
+              <label class="cp-label" for="email">Email</label>
+              <input class="cp-input" id="email" type="email" value="${escapeHtml(user.email || '')}" required />
+            </div>
+          </div>
+          <div>
+            <label class="cp-label" for="phone">Phone (+1234567890)</label>
+            <input class="cp-input" id="phone" value="${escapeHtml(user.phone_number || '')}" placeholder="+1234567890" />
+          </div>
+          <div>
+            <label class="cp-label" for="password">New Password (leave blank to keep current)</label>
+            <input class="cp-input" id="password" type="password" minlength="8" autocomplete="new-password" />
+          </div>
+          <div>
+            <button class="cp-btn cp-btn-primary" type="submit">Save Changes</button>
+          </div>
+        </form>
 
-            <div class="profileSecurity">
-              <div class="security-title-box">
-                <div>
-                  <p>Security Settings</p>
-                </div>
-                <div class="switch">
-                  <label for="twoFactorToggle">2FA</label>
-                  <div class="toggle-container">
-                    <input id="twoFactorToggle" type="checkbox" class="toggle-input">
-                    <label for="twoFactorToggle" class="toggle-label"></label>
-                  </div>
-                </div>
-              </div>
-              <div class="field-container">
-                <div class="form-field">
-                  <label for="email">Email</label>
-                  <input type="email" class="input-field" id="email" name="email" placeholder="Enter your email" autocomplete="email" required tabindex="4">
-                  <p class="error hidden" id="email-error">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="error-icon">
-                      <path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.253a.25.25 0 0 1 .244.304l-.459 2.066A1.75 1.75 0 0 0 10.747 15H11a.75.75 0 0 0 0-1.5h-.253a.25.25 0 0 1-.244-.304l.459-2.066A1.75 1.75 0 0 0 9.253 9H9Z" clip-rule="evenodd" />
-                    </svg>
-                    Please enter a valid email address
-                  </p>
-                </div>
-                <div class="form-field">
-                  <label for="password">Password</label>
-                  <div class="password-container">
-                    <input type="password" class="input-field" id="password" name="password" placeholder="Enter your password" autocomplete="new-password" tabindex="5">
-                    <button type="button" class="toggle-password" id="togglePassword">
-                      <ion-icon name="eye-outline" class="hide-password"></ion-icon>
-                      <ion-icon name="eye-off-outline" class="show-password"></ion-icon>
-                    </button>
-                  </div>
-                  <div class="password-strength" id="passwordStrength">
-                    <div class="strength-bar"></div>
-                    <div class="strength-bar"></div>
-                    <div class="strength-bar"></div>
-                    <div class="strength-bar"></div>
-                  </div>
-                  <p class="strength-text" id="strengthText">Password strength</p>
-                  <p class="error hidden" id="password-error">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="error-icon">
-                      <path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.253a.25.25 0 0 1 .244.304l-.459 2.066A1.75 1.75 0 0 0 10.747 15H11a.75.75 0 0 0 0-1.5h-.253a.25.25 0 0 1-.244-.304l.459-2.066A1.75 1.75 0 0 0 9.253 9H9Z" clip-rule="evenodd" />
-                    </svg>
-                    Password must be at least 8 characters with letters, numbers, and special characters
-                  </p>
-                </div>
-                <div class="form-field">
-                  <label for="phone">Phone Number</label>
-                  <input type="tel" class="input-field" id="phone" name="phone" placeholder="Enter your phone number" autocomplete="tel" pattern="[+][0-9]{10,15}" title="Phone number format: +1234567890" required tabindex="6">
-                  <p class="error hidden" id="phone-error">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="error-icon">
-                      <path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.253a.25.25 0 0 1 .244.304l-.459 2.066A1.75 1.75 0 0 0 10.747 15H11a.75.75 0 0 0 0-1.5h-.253a.25.25 0 0 1-.244-.304l.459-2.066A1.75 1.75 0 0 0 9.253 9H9Z" clip-rule="evenodd" />
-                    </svg>
-                    Please enter a valid phone number (format: +1234567890)
-                  </p>
-                </div>
-              </div>
-              <div class="update-row">
-                <button id="updateSecurityBtn" class="update-btn">Update Security</button>
-              </div>
-            </div>
-          </section>
-        </div>
+        <section class="cp-card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;">
+          <div>
+            <h2 style="font-size:1.05rem;">Two-Factor Authentication (TOTP)</h2>
+            <p class="cp-subtitle" style="font-size:0.86rem;">
+              Status: <strong style="color:${user.is_2fa_enabled ? 'var(--success)' : 'var(--text-secondary)'};">${user.is_2fa_enabled ? 'Enabled' : 'Disabled'}</strong>
+            </p>
+          </div>
+          <button class="cp-btn ${user.is_2fa_enabled ? 'cp-btn-danger' : 'cp-btn-primary'}" id="tfaToggleBtn">
+            ${user.is_2fa_enabled ? 'Disable 2FA' : 'Enable 2FA'}
+          </button>
+        </section>
       </div>
-    </div>
-  </div>
-  <cloud-moving></cloud-moving>
-  <div class="notification" id="notification">
-    <div class="notification-content">
-      <ion-icon name="checkmark-circle-outline" class="notification-icon success"></ion-icon>
-      <ion-icon name="alert-circle-outline" class="notification-icon error"></ion-icon>
-      <span class="notification-message"></span>
-    </div>
-  </div>
-</div>`;
+    `;
 
-class SETTINGS extends HTMLElement {
-  #api = {
-    async fetchUserData() {
-      const response = await apiFetch('/api/users/me/', { method: 'GET' });
-      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-      return response.json();
-    },
+    const feedback = main.querySelector('#feedback');
+    const showFeedback = (msg, ok = true) => {
+      feedback.className = ok ? 'cp-success' : 'cp-error';
+      feedback.textContent = msg;
+      feedback.hidden = false;
+    };
 
-    async updateUserData(data) {
-      const response = await apiFetch('/api/users/me/', {
+    main.querySelector('#avatarInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        showFeedback('Image must be 2 MB or less.', false);
+        return;
+      }
+      const fd = new FormData();
+      fd.append('profile_picture', file);
+      const upRes = await apiFetch('/api/users/me/upload-picture/', { method: 'POST', body: fd });
+      const data = await upRes.json().catch(() => ({}));
+      if (!upRes.ok) {
+        showFeedback(data.error || 'Avatar upload failed', false);
+        return;
+      }
+      Auth._currentUser = data;
+      main.querySelector('#avatarPreview').src = getAvatarUrl(data);
+      showFeedback('Avatar updated.');
+    });
+
+    main.querySelector('#profileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        first_name: main.querySelector('#firstName').value.trim(),
+        last_name: main.querySelector('#lastName').value.trim(),
+        username: main.querySelector('#username').value.trim(),
+        email: main.querySelector('#email').value.trim(),
+        phone_number: main.querySelector('#phone').value.trim() || null,
+      };
+      const pw = main.querySelector('#password').value;
+      if (pw) payload.password = pw;
+
+      const patchRes = await apiFetch('/api/users/me/', {
         method: 'PATCH',
-        body: JSON.stringify(data),
+        body: JSON.stringify(payload),
       });
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.detail || errorData.error || `HTTP error! status: ${response.status}`);
+      const data = await patchRes.json().catch(() => ({}));
+      if (!patchRes.ok) {
+        showFeedback(data.error || data.detail || Object.values(data).flat().join(' ') || 'Update failed', false);
+        return;
       }
-      return response.json();
-    },
-
-    async uploadProfilePicture(file) {
-      const formData = new FormData();
-      formData.append('profile_picture', file);
-      const response = await apiFetch('/api/users/me/upload-picture/', {
-        method: 'POST',
-        body: formData,
-      });
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
-      }
-      return response.json();
-    },
-
-    async disable2FA() {
-      const response = await apiFetch('/api/users/2fa/disable/', { method: 'POST' });
-      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-      return response.json();
-    },
-  };
-
-  constructor() {
-    super();
-    this.shadow = this.attachShadow({ mode: "open" });
-    const linkElem = document.createElement("link");
-    linkElem.setAttribute("rel", "stylesheet");
-    linkElem.setAttribute("href", "/src/assets/style/settings-page.css");
-    this.shadow.appendChild(linkElem);
-  }
-
-  async connectedCallback() {
-    this.shadow.appendChild(template.content.cloneNode(true));
-    await this.loadUserData();
-    this.setupEventListeners();
-  }
-
-  disconnectedCallback() {
-    this.removeEventListeners();
-  }
-
-  async loadUserData() {
-    try {
-      const userData = await this.#api.fetchUserData();
-      this.populateUserData(userData);
-    } catch (error) {
-      console.error('Load user data error:', error);
-      this.showNotification('Session expired or failed to load profile data', false);
-      setTimeout(() => {
-        appState.currentPage = '/login';
-      }, 1500);
-    }
-  }
-
-  populateUserData(userData) {
-    this.shadow.getElementById("displayUsername").textContent = userData.username || 'Unknown';
-    this.shadow.getElementById("displayFullName").textContent = `${userData.first_name || ''} ${userData.last_name || ''}`.trim() || 'Unknown';
-    this.shadow.getElementById("displayPhone").textContent = userData.phone_number || 'Not set';
-    
-    const profileImage = this.shadow.getElementById("profileImage");
-    profileImage.src = getAvatarUrl(userData);
-
-    this.shadow.getElementById("firstname").value = userData.first_name || '';
-    this.shadow.getElementById("lastname").value = userData.last_name || '';
-    this.shadow.getElementById("username").value = userData.username || '';
-    this.shadow.getElementById("email").value = userData.email || '';
-    this.shadow.getElementById("phone").value = userData.phone_number || '';
-    this.shadow.getElementById("twoFactorToggle").checked = userData.is_2fa_enabled || false;
-
-    this.shadow.getElementById("totalGames").textContent = userData.total_games || 0;
-    this.shadow.getElementById("totalWins").textContent = userData.wins || 0;
-    this.shadow.getElementById("winRate").textContent = userData.win_rate ? `${userData.win_rate}%` : '0%';
-  }
-
-  setupEventListeners() {
-    this.shadow.getElementById("file").addEventListener("change", this.handleProfilePictureChange.bind(this));
-    this.shadow.getElementById("togglePassword").addEventListener("click", this.togglePasswordVisibility.bind(this));
-    this.shadow.getElementById("password").addEventListener("input", this.checkPasswordStrength.bind(this));
-    this.shadow.getElementById("updateGeneralBtn").addEventListener("click", this.updateGeneralInfo.bind(this));
-    this.shadow.getElementById("updateSecurityBtn").addEventListener("click", this.updateSecurityInfo.bind(this));
-    this.shadow.getElementById("twoFactorToggle").addEventListener("change", this.toggleTwoFactor.bind(this));
-
-    this.shadow.querySelectorAll(".input-field").forEach(input => {
-      input.addEventListener("blur", this.validateInput.bind(this));
+      Auth._currentUser = data;
+      main.querySelector('#password').value = '';
+      main.querySelector('#avatarPreview').src = getAvatarUrl(data);
+      showFeedback('Settings saved.');
     });
-  }
 
-  removeEventListeners() {
-    const elements = [
-      ["file", "change", this.handleProfilePictureChange],
-      ["togglePassword", "click", this.togglePasswordVisibility],
-      ["password", "input", this.checkPasswordStrength],
-      ["updateGeneralBtn", "click", this.updateGeneralInfo],
-      ["updateSecurityBtn", "click", this.updateSecurityInfo],
-      ["twoFactorToggle", "change", this.toggleTwoFactor],
-    ];
-    elements.forEach(([id, event, handler]) => {
-      const element = this.shadow.getElementById(id);
-      if (element) element.removeEventListener(event, handler.bind(this));
-    });
-    this.shadow.querySelectorAll(".input-field").forEach(input => {
-      input.removeEventListener("blur", this.validateInput.bind(this));
-    });
-  }
-
-  async handleProfilePictureChange(event) {
-    const file = event.target.files[0];
-    if (!file || !file.type.match('image.*') || file.size > 5 * 1024 * 1024) {
-      this.showNotification(file ? (file.type.match('image.*') ? "Image size should be less than 5MB" : "Please select an image file") : "No file selected", false);
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      const profileImage = this.shadow.getElementById("profileImage");
-      profileImage.src = e.target.result;  // Preview the image locally
-      try {
-        const data = await this.#api.uploadProfilePicture(file);
-        profileImage.src = getAvatarUrl(data);
-        this.showNotification("Profile picture updated", true);
-      } catch (error) {
-        this.showNotification(error.message || "Failed to upload profile picture", false);
-      }
-    };
-    reader.readAsDataURL(file);
-  }
-
-  togglePasswordVisibility() {
-    const passwordInput = this.shadow.getElementById("password");
-    const showIcon = this.shadow.querySelector(".show-password");
-    const hideIcon = this.shadow.querySelector(".hide-password");
-    if (passwordInput.type === "password") {
-      passwordInput.type = "text";
-      showIcon.setAttribute("hidden", "");
-      hideIcon.removeAttribute("hidden");
-    } else {
-      passwordInput.type = "password";
-      hideIcon.setAttribute("hidden", "");
-      showIcon.removeAttribute("hidden");
-    }
-  }
-
-  checkPasswordStrength(event) {
-    const password = event.target.value;
-    const strengthBars = this.shadow.querySelectorAll(".strength-bar");
-    const strengthText = this.shadow.getElementById("strengthText");
-    strengthBars.forEach(bar => bar.className = "strength-bar");
-    if (!password) {
-      strengthText.textContent = "Password strength";
-      return;
-    }
-    let strength = 0;
-    if (password.length >= 8) strength++;
-    if (/[A-Z]/.test(password)) strength++;
-    if (/[0-9]/.test(password)) strength++;
-    if (/[^A-Za-z0-9]/.test(password)) strength++;
-    strengthBars.forEach((bar, i) => {
-      if (i < strength) bar.classList.add(strength === 1 ? "weak" : strength === 2 ? "fair" : strength === 3 ? "good" : "strong");
-    });
-    strengthText.textContent = strength === 0 ? "Very weak" : strength === 1 ? "Weak" : strength === 2 ? "Fair" : strength === 3 ? "Good" : "Strong";
-  }
-
-  validateInput(event) {
-    const input = event.target;
-    const errorElement = this.shadow.getElementById(`${input.id}-error`);
-    if (!input.checkValidity() && input.value) {
-      errorElement.classList.remove("hidden");
-      input.classList.add("invalid");
-      return false;
-    } else {
-      errorElement.classList.add("hidden");
-      input.classList.remove("invalid");
-      return true;
-    }
-  }
-
-  validateForm(formType) {
-    const inputs = formType === "general" 
-      ? ["firstname", "lastname", "username"] 
-      : ["email", "phone"];
-    return inputs.every(id => this.validateInput({ target: this.shadow.getElementById(id) }));
-  }
-
-  async updateGeneralInfo() {
-    if (!this.validateForm("general")) {
-      this.showNotification("Please fix the errors in the form", false);
-      return;
-    }
-
-    const data = {
-      first_name: this.shadow.getElementById("firstname").value,
-      last_name: this.shadow.getElementById("lastname").value,
-      username: this.shadow.getElementById("username").value,
-    };
-
-    try {
-      const updatedData = await this.#api.updateUserData(data);
-      this.populateUserData(updatedData);
-      this.showNotification("General information updated", true);
-    } catch (error) {
-      this.showNotification(error.message || "Failed to update general info", false);
-    }
-  }
-
-  async updateSecurityInfo() {
-    if (!this.validateForm("security")) {
-      this.showNotification("Please fix the errors in the form", false);
-      return;
-    }
-
-    const data = {
-      email: this.shadow.getElementById("email").value,
-      phone_number: this.shadow.getElementById("phone").value,
-    };
-    const password = this.shadow.getElementById("password").value;
-    if (password) data.password = password;
-
-    try {
-      const updatedData = await this.#api.updateUserData(data);
-      this.populateUserData(updatedData);
-      this.shadow.getElementById("password").value = '';
-      this.checkPasswordStrength({ target: { value: '' } });
-      this.showNotification("Security information updated", true);
-    } catch (error) {
-      this.showNotification(error.message || "Failed to update security info", false);
-    }
-  }
- 
-    async toggleTwoFactor(event) {
-      const toggleElement = event.target;
-      const isEnabled = toggleElement.checked;
-      try {
-	if (isEnabled) {
-	  appState.currentPage = '/tfa';
-	} else {
-	  await this.#api.disable2FA();
-	  this.shadow.getElementById("twoFactorToggle").checked = false;
-	  this.showNotification("Two-factor authentication disabled", true);
-	}
-      } catch (error) {
-	this.handleApiError(error, async () => {
-	  if (isEnabled) {
-	    return this.#api.enable2FA(await this.#api.refreshToken());
-	  } else {
-	    return this.#api.updateUserData(await this.#api.refreshToken(), { is_2fa_enabled: false });
-	  }
-	}, () => {
-	  if (toggleElement) toggleElement.checked = !isEnabled; // Revert toggle on failure
-	});
-      }
-    }
-  
-
-  async handleApiError(error, retryFunction, onFailure) {
-    console.error('API error:', error);
-    if (error.message.includes('401') || error.message.includes('Unauthorized')) {
-      try {
-        const newAccessToken = await this.#api.refreshToken();
-        const result = await retryFunction(newAccessToken);
-        if (result.qr_code) {
-          appState.qrCode = result.qr_code;
-          appState.currentPage = '/tfa';
-          window.dispatchEvent(new CustomEvent('stateChanged', { detail: { value: '/tfa' } }));
+    main.querySelector('#tfaToggleBtn').addEventListener('click', async () => {
+      if (user.is_2fa_enabled) {
+        const disRes = await apiFetch('/api/users/2fa/disable/', { method: 'POST' });
+        if (disRes.ok) {
+          Auth._currentUser = null;
+          this.connectedCallback();
         } else {
-          this.populateUserData(result);
-          this.showNotification("Operation successful after retry", true);
+          showFeedback('Could not disable 2FA', false);
         }
-      } catch (refreshError) {
-        this.showNotification('Session expired. Please log in again.', false);
-        setTimeout(() => {
-          appState.currentPage = '/login';
-          window.dispatchEvent(new CustomEvent('stateChanged', { detail: { value: '/login' } }));
-        }, 2000);
+      } else {
+        sessionStorage.removeItem('tfa_pending');
+        appState.currentPage = '/tfa';
       }
-    } else {
-      // Handle 500 errors more gracefully
-      const errorMessage = error.message.includes('500') 
-        ? "An unexpected error occurred while enabling 2FA. Please try again later." 
-        : (error.message || "Operation failed");
-      this.showNotification(errorMessage, false);
-      if (onFailure) onFailure(); // Call the failure callback if provided
-    }
-  }
-
-  showNotification(message, isSuccess) {
-    const notification = this.shadow.getElementById("notification");
-    const notificationMessage = this.shadow.querySelector(".notification-message");
-    const successIcon = this.shadow.querySelector(".notification-icon.success");
-    const errorIcon = this.shadow.querySelector(".notification-icon.error");
-
-    notificationMessage.textContent = message;
-    notification.className = `notification show ${isSuccess ? 'success' : 'error'}`;
-    successIcon.hidden = !isSuccess;
-    errorIcon.hidden = isSuccess;
-    setTimeout(() => notification.className = "notification", 3000);
+    });
   }
 }
 
-customElements.define("settings-page", SETTINGS);
-export default SETTINGS;
-
+customElements.define('settings-page', SettingsPage);
+export default SettingsPage;

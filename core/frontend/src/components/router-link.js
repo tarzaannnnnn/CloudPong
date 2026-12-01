@@ -1,54 +1,32 @@
-class Routerlink extends HTMLElement {
+import appState from '../services/State.js';
+
+class RouterLink extends HTMLElement {
   constructor() {
     super();
-    this.shadow = this.attachShadow({ mode: "open" });
-    this.shadow.innerHTML = `<slot name="title"></slot>`;
-    const linkElem = document.createElement("link");
-    linkElem.setAttribute("rel", "stylesheet");
-    linkElem.setAttribute("href", "src/assets/style/router-link.css");
-    this.shadow.appendChild(linkElem);
-    this.addEventListener("keydown", this.handelkeydown.bind(this));
+    this.attachShadow({ mode: 'open' });
   }
 
   connectedCallback() {
-    this.addEventListener("click", (e) => {
-      e.preventDefault();
-      const link = this.getAttribute("to");
-      const kind = this.getAttribute("kind");
-      e.preventDefault();
-      if (kind === "ext") {
-        if (link.startsWith("http://") || link.startsWith("https://")) {
-          window.open(link, "_blank");
-        } else {
-          console.log("Invalid URL");
+    const to = this.getAttribute('to') || '/';
+    this.shadowRoot.innerHTML = /*html*/ `
+      <style>
+        a {
+          color: inherit;
+          text-decoration: none;
+          display: inline-flex;
+          align-items: center;
+          gap: 0.4rem;
+          cursor: pointer;
         }
-        return;
-      } else {
-        app.state.currentPage = link;
-        app.state.pageHistory.push(link);
-      }
-      console.log("Routerlink clicked");
+      </style>
+      <a href="${to}"><slot></slot><slot name="title"></slot><slot name="icon"></slot></a>
+    `;
+    this.shadowRoot.querySelector('a').addEventListener('click', (e) => {
+      e.preventDefault();
+      appState.currentPage = to;
     });
   }
-  handelkeydown(e) { // handle enter key press
-    if (e.key === "Enter") {
-      this.click();
-    }
-  }
-  disconnectedCallback() {
-    console.log("Routerlink is Disonnected");
-  }
-
-  static get observedAttributes() {
-    return ["to", "kind"];
-  }
-
-  attributeChangedCallback(name, oldValue, newValue) {
-    console.log(
-      "Routerlink: " + name + " changed to " + newValue + " from " + oldValue
-    );
-  }
 }
-customElements.define("router-link", Routerlink);
 
-export default Routerlink;
+customElements.define('router-link', RouterLink);
+export default RouterLink;
