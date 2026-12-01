@@ -12,6 +12,22 @@ template.innerHTML = /*html*/ `
       </div>
       
       <main class="game-options">
+            <div class="game-option" id="play-online">
+                <div class="option-content">
+                    <div class="option-shine"></div>
+                    <div class="option-particles"></div>
+                    <img class="option-image" src="/src/assets/images/pingpongPlayer.png" alt="Online multiplayer mode" loading="lazy">
+                    <div class="option-controls">
+                        <h3>Play Online</h3>
+                        <p class="option-description">Real-time 1v1 matchmaking</p>
+                        <span class="action-btn">
+                            <ion-icon name="globe-outline"></ion-icon>
+                            <span class="action-glow"></span>
+                        </span>
+                    </div>
+                    <div class="option-overlay"></div>
+                </div>
+            </div>
             <div class="game-option" id="tournament">
                 <div class="option-content">
                     <div class="option-shine"></div>
@@ -89,15 +105,9 @@ class SelectGame extends HTMLElement {
     ioniconsNoModule.setAttribute("nomodule", "")
     ioniconsNoModule.setAttribute("src", "https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js")
 
-    // Add CSS
-    const linkElem = document.createElement("link")
-    linkElem.setAttribute("rel", "stylesheet")
-    linkElem.setAttribute("href", "select-game.css")
-
     // Append elements to shadow DOM
     this.shadow.appendChild(ioniconsModule)
     this.shadow.appendChild(ioniconsNoModule)
-    this.shadow.appendChild(linkElem)
 
     // Current theme state
     this.currentTheme = null
@@ -348,7 +358,11 @@ class SelectGame extends HTMLElement {
     // Only navigate if explicitly requested (user click)
     if (shouldNavigate) {
       // Handle redirection based on option selected
-      if (optionId === "play-ai") {
+      if (optionId === "play-online") {
+        window.dispatchEvent(new CustomEvent('stateChanged', {
+          detail: { value: '/onlinegame' }
+        }))
+      } else if (optionId === "play-ai") {
         // Redirect to AI game
         window.dispatchEvent(new CustomEvent('stateChanged', {
           detail: { value: '/aigame' }

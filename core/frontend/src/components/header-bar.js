@@ -1,3 +1,6 @@
+import { apiFetch } from "../services/API.js";
+import { getAvatarUrl } from "../utils/avatar.js";
+
 let template = document.createElement("template");
 
 template.innerHTML = /*html*/ `
@@ -113,31 +116,18 @@ class Headerbar extends HTMLElement {
 
   // Fetch and display the authenticated user's profile
   async loadUserProfile() {
-    const token = localStorage.getItem("access_token"); // Assuming token is stored in localStorage
-    if (!token) return;
-
     try {
-      const response = await fetch("https://localhost/api/users/me/", {
-        method: "GET",
-        headers: {
-          "Authorization": `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-      });
-
+      const response = await apiFetch("/api/users/me/", { method: "GET" });
       if (response.ok) {
         const userData = await response.json();
         const avatarImg = this.shadow.querySelector(".avatarImage");
         const profileAvatarImg = this.shadow.querySelector(".profileAvatarImage");
         const profileName = this.shadow.querySelector(".profile-name");
 
-        if (userData.profile_picture_url) {
-          avatarImg.src = userData.profile_picture_url;
-          profileAvatarImg.src = userData.profile_picture_url;
-        }
+        const avatarUrl = getAvatarUrl(userData);
+        avatarImg.src = avatarUrl;
+        profileAvatarImg.src = avatarUrl;
         profileName.textContent = userData.username || "User";
-      } else {
-        console.error("Failed to fetch user profile:", response.status);
       }
     } catch (error) {
       console.error("Error fetching user profile:", error);
@@ -218,12 +208,8 @@ class Headerbar extends HTMLElement {
       setTimeout(async () => {
         try {
           // Assuming a search endpoint exists; if not, filter users client-side or add a backend endpoint
-          const response = await fetch(`https://localhost/api/users/?search=${query}`, {
+          const response = await apiFetch(`/api/users/?search=${encodeURIComponent(query)}`, {
             method: "GET",
-            headers: {
-              "Authorization": `Bearer ${token}`,
-              "Content-Type": "application/json",
-            },
           });
 
           if (!response.ok) {
@@ -255,7 +241,7 @@ class Headerbar extends HTMLElement {
             profileName.classList.add("profile-name");
             profileUsername.classList.add("profile-username");
             profileUsername.textContent = `@${user.username}`;
-            profilePic.style.backgroundImage = `url(${user.profile_picture_url || '/src/assets/images/default.jpg'})`;
+            profilePic.style.backgroundImage = `url("${getAvatarUrl(user)}")`;
             profileName.textContent = user.first_name || user.username;
             li.appendChild(profilePic);
             li.appendChild(profileName);

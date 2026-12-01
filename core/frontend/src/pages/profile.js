@@ -1,3 +1,7 @@
+import { apiFetch } from "../services/API.js";
+import { getAvatarUrl } from "../utils/avatar.js";
+import { escapeHtml } from "../utils/sanitize.js";
+
 const template = document.createElement("template");
 template.innerHTML = /*html*/ `
 <div id="public-profile-page" class="profile-page">
@@ -238,14 +242,13 @@ class PublicProfile extends HTMLElement {
   #api = {
     async fetchUserProfile(userId) {
       // For numeric IDs or 'me'
-      const url = userId ? `https://localhost/api/users/by-id/${userId}/` : "https://localhost/api/users/me/";
+      const url = userId ? `/api/users/by-id/${userId}/` : "/api/users/me/";
       console.log("Fetching URL:", url);
       try {
-        const response = await fetch(url, {
+        const response = await apiFetch(url, {
           method: "GET",
           headers: {
-            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
-            "Content-Type": "application/json",
+                        "Content-Type": "application/json",
           },
           credentials: "include",
         });
@@ -276,13 +279,12 @@ class PublicProfile extends HTMLElement {
     },
     
     async fetchUserIdFromUsername(username) {
-      console.log(`Searching for user ID by username: https://localhost/api/users/search/?search=${username}`);
+      console.log(`Searching for user ID by username: /api/users/search/?search=${username}`);
       try {
-        const response = await fetch(`https://localhost/api/users/search/?search=${username}`, {
+        const response = await apiFetch(`/api/users/search/?search=${username}`, {
           method: "GET",
           headers: {
-            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
-            "Content-Type": "application/json",
+                        "Content-Type": "application/json",
           },
           credentials: "include",
         });
@@ -317,11 +319,10 @@ class PublicProfile extends HTMLElement {
     async tryDirectUsernameLookup(username) {
       try {
         console.log(`Trying direct username lookup: ${username}`);
-        const response = await fetch(`https://localhost/api/users/by-username/${username}/`, {
+        const response = await apiFetch(`/api/users/by-username/${username}/`, {
           method: "GET",
           headers: {
-            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
-            "Content-Type": "application/json",
+                        "Content-Type": "application/json",
           },
           credentials: "include",
         });
@@ -339,14 +340,13 @@ class PublicProfile extends HTMLElement {
     async fetchUserByUsername(username) {
       try {
         // Use the new dedicated username-specific API endpoint
-        const url = `https://localhost/api/users/by-username/${username}/`;
+        const url = `/api/users/by-username/${username}/`;
         console.log("Fetching user by username URL:", url);
         
-        const response = await fetch(url, {
+        const response = await apiFetch(url, {
           method: "GET",
           headers: {
-            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
-            "Content-Type": "application/json",
+                        "Content-Type": "application/json",
           },
           credentials: "include",
         });
@@ -384,11 +384,10 @@ class PublicProfile extends HTMLElement {
 
     async fetchCurrentUser() {
       try {
-        const response = await fetch("https://localhost/api/users/me/", {
+        const response = await apiFetch("/api/users/me/", {
           method: "GET",
           headers: {
-            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
-            "Content-Type": "application/json",
+                        "Content-Type": "application/json",
           },
           credentials: "include",
         });
@@ -403,11 +402,10 @@ class PublicProfile extends HTMLElement {
     async sendFriendRequest(targetUserId) {
       console.log("Sending friend request to user ID:", targetUserId);
       try {
-        const response = await fetch("https://localhost/api/friend-requests/", {
+        const response = await apiFetch("/api/friend-requests/", {
           method: "POST",
           headers: {
-            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
-            "Content-Type": "application/json",
+                        "Content-Type": "application/json",
           },
           body: JSON.stringify({
             to_user_id: targetUserId
@@ -431,11 +429,10 @@ class PublicProfile extends HTMLElement {
     async removeFriend(friendId) {
       console.log("Removing friend with ID:", friendId);
       try {
-        const response = await fetch(`https://localhost/api/friends/remove/${friendId}/`, {
+        const response = await apiFetch(`/api/friends/remove/${friendId}/`, {
           method: "DELETE",
           headers: {
-            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
-            "Content-Type": "application/json",
+                        "Content-Type": "application/json",
           },
           credentials: "include",
         });
@@ -456,11 +453,10 @@ class PublicProfile extends HTMLElement {
     async cancelFriendRequest(userId) {
       console.log("Canceling friend request to user ID:", userId);
       try {
-        const response = await fetch(`https://localhost/api/friend-requests/cancel/${userId}/`, {
+        const response = await apiFetch(`/api/friend-requests/cancel/${userId}/`, {
           method: "DELETE",
           headers: {
-            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
-            "Content-Type": "application/json",
+                        "Content-Type": "application/json",
           },
           credentials: "include",
         });
@@ -481,11 +477,10 @@ class PublicProfile extends HTMLElement {
     async blockUser(userId) {
       console.log("Blocking user ID:", userId);
       try {
-        const response = await fetch("https://localhost/api/blocks/", {
+        const response = await apiFetch("/api/blocks/", {
           method: "POST",
           headers: {
-            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
-            "Content-Type": "application/json",
+                        "Content-Type": "application/json",
           },
           body: JSON.stringify({
             blocked_user_id: userId
@@ -509,11 +504,10 @@ class PublicProfile extends HTMLElement {
     async unblockUser(userId) {
       console.log("Unblocking user ID:", userId);
       try {
-        const response = await fetch(`https://localhost/api/blocks/unblock/${userId}/`, {
+        const response = await apiFetch(`/api/blocks/unblock/${userId}/`, {
           method: "DELETE",
           headers: {
-            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
-            "Content-Type": "application/json",
+                        "Content-Type": "application/json",
           },
           credentials: "include",
         });
@@ -538,11 +532,10 @@ class PublicProfile extends HTMLElement {
       }
       try {
         // Use the exact API path from your backend URLs
-        const response = await fetch(`https://localhost/api/friends/status/${targetUserId}/`, {
+        const response = await apiFetch(`/api/friends/status/${targetUserId}/`, {
           method: "GET",
           headers: {
-            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
-            "Content-Type": "application/json"
+                        "Content-Type": "application/json"
           },
           credentials: "include",
         });
@@ -559,11 +552,10 @@ class PublicProfile extends HTMLElement {
 
     async acceptFriendRequest(requestId) {
       try {
-        const response = await fetch(`https://localhost/api/friend-requests/${requestId}/accept/`, {
+        const response = await apiFetch(`/api/friend-requests/${requestId}/accept/`, {
           method: "PATCH",
           headers: {
-            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
-            "Content-Type": "application/json",
+                        "Content-Type": "application/json",
           },
           credentials: "include",
         });
@@ -578,7 +570,7 @@ class PublicProfile extends HTMLElement {
     async refreshToken() {
       const refresh = localStorage.getItem("refresh_token");
       if (!refresh) throw new Error("No refresh token available");
-      const response = await fetch("https://localhost/api/auth/refresh/", {
+      const response = await apiFetch("/api/auth/refresh/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refresh }),
@@ -592,16 +584,15 @@ class PublicProfile extends HTMLElement {
     async getFriendsList(userId = null) {
       try {
         // If userId is provided, get that user's friends, otherwise get current user's friends
-        let url = "https://localhost/api/friends/";
+        let url = "/api/friends/";
         if (userId) {
-          url = `https://localhost/api/friends/by-user/${userId}/`;
+          url = `/api/friends/by-user/${userId}/`;
         }
         
-        const response = await fetch(url, {
+        const response = await apiFetch(url, {
           method: "GET",
           headers: {
-            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
-            "Content-Type": "application/json",
+                        "Content-Type": "application/json",
           },
           credentials: "include",
         });
@@ -616,11 +607,10 @@ class PublicProfile extends HTMLElement {
 
     async getGameHistory() {
       try {
-        const response = await fetch("https://localhost/api/dashboard/", {
+        const response = await apiFetch("/api/dashboard/", {
           method: "GET",
           headers: {
-            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
-            "Content-Type": "application/json",
+                        "Content-Type": "application/json",
           },
           credentials: "include",
         });
@@ -712,16 +702,15 @@ class PublicProfile extends HTMLElement {
   
   async fetchDashboardData() {
     try {
-      let url = "https://localhost/api/dashboard/";
+      let url = "/api/dashboard/";
       if (this.profileUserId && !this.isCurrentUser) {
-        url = `https://localhost/api/dashboard/${this.profileUserId}/`;
+        url = `/api/dashboard/${this.profileUserId}/`;
       }
       
-      const response = await fetch(url, {
+      const response = await apiFetch(url, {
         method: "GET",
         headers: {
-          Authorization: `Bearer ${localStorage.getItem("access_token")}`,
-          "Content-Type": "application/json",
+                    "Content-Type": "application/json",
         },
         credentials: "include",
       });
@@ -884,9 +873,7 @@ class PublicProfile extends HTMLElement {
       `${userData.first_name || ""} ${userData.last_name || ""}`.trim() || "Unknown";
     this.shadow.getElementById("displayPhone").textContent = userData.phone_number || "Not set";
     const profileImage = this.shadow.getElementById("profileImage");
-    if (userData.profile_picture) {
-      profileImage.src = userData.profile_picture;
-    }
+    profileImage.src = getAvatarUrl(userData);
     this.shadow.getElementById("totalGames").textContent = userData.total_games || 0;
     this.shadow.getElementById("totalWins").textContent = userData.wins || 0;
     this.shadow.getElementById("winRate").textContent = userData.win_rate ? `${userData.win_rate}%` : "0%";
@@ -1355,15 +1342,15 @@ class PublicProfile extends HTMLElement {
           friendCard.className = "friend-card";
           friendCard.dataset.userId = friend.id;
           friendCard.addEventListener("click", () => {
-            window.location.href = `/users/${friend.username}`;
+            app.state.currentPage = `/users/${encodeURIComponent(friend.username)}`;
           });
           friendCard.innerHTML = `
-            <img src="${friend.profile_picture || '/media/profile_pics/default.png'}" 
-                 alt="${friend.username}" 
+            <img src="${getAvatarUrl(friend)}" 
+                 alt="${escapeHtml(friend.username)}" 
                  class="friend-avatar">
             <div class="friend-info">
-              <div class="friend-name">${friend.username}</div>
-              <div class="friend-status">Offline</div> <!-- No online status in backend -->
+              <div class="friend-name">${escapeHtml(friend.username)}</div>
+              <div class="friend-status">Player</div>
             </div>
           `;
           friendsContainer.appendChild(friendCard);
@@ -1394,12 +1381,13 @@ class PublicProfile extends HTMLElement {
     gameHistory.forEach(game => {
       const gameCard = document.createElement("div");
       gameCard.className = "game-history-card";
-      const players = game.players.map(p => p.username).join(" vs ");
-      const winner = game.winner ? game.winner.username : "Draw";
+      const players = game.players.map(p => escapeHtml(p.username)).join(" vs ");
+      const winner = game.winner ? escapeHtml(game.winner.username) : "Draw";
       gameCard.innerHTML = `
         <p>${players}</p>
+        <p>Score: ${Number(game.player1_score || 0)} - ${Number(game.player2_score || 0)}</p>
         <p>Winner: ${winner}</p>
-        <p>Start: ${new Date(game.start_time).toLocaleString()}</p>
+        <p>Start: ${escapeHtml(new Date(game.start_time).toLocaleString())}</p>
       `;
       historyContainer.appendChild(gameCard);
     });

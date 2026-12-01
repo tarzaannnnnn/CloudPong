@@ -74,78 +74,16 @@ class LoginPage extends HTMLElement {
   connectedCallback() {
     this.shadow.appendChild(template.content.cloneNode(true));
     this.setFormBinding(this.shadow.querySelector("form"));
-    this.setupOAuthButtons();
   }
 
-  disconnectedCallback() {
-    console.log("LoginPage is Disconnected");
-  }
-
-  static storeTokens(refresh, access) {
-    try {
-      localStorage.setItem('refresh_token', refresh);
-      localStorage.setItem('access_token', access);
-      console.log('Tokens stored successfully:', {
-        refresh: localStorage.getItem('refresh_token')?.slice(0, 10) + '...',
-        access: localStorage.getItem('access_token')?.slice(0, 10) + '...',
-      });
-    } catch (error) {
-      console.error('Failed to store tokens in localStorage:', error);
-    }
-  }
+  disconnectedCallback() {}
 
   static async checkAuthentication() {
     try {
-      const accessToken = localStorage.getItem('access_token');
-      console.log('Checking authentication with token:', accessToken?.slice(0, 10) + '...');
-      const response = await fetch('https://localhost/api/auth/is_authenticated/', {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${accessToken || ''}`,
-        },
-        credentials: 'include',
-      });
-
-      if (response.ok) {
-        console.log('Authentication check passed');
-        return true;
-      } else {
-        console.log('Authentication check failed:', response.status, await response.text());
-        return false;
-      }
-    } catch (error) {
-      console.error('Error checking authentication:', error);
+      const response = await apiFetch('/api/auth/is_authenticated/', { method: 'GET' });
+      return response.ok;
+    } catch {
       return false;
-    }
-  }
-
-  async handleOAuthLogin(provider) {
-    const authUrl = provider === '42'
-      ? 'https://localhost/api/auth/42/login/'
-      : 'https://localhost/api/auth/google/login/';
-    console.log(`Initiating ${provider} OAuth login`);
-    window.location.href = authUrl;
-  }
-
-  setupOAuthButtons() {
-    const btn42Network = this.shadow.querySelector('.btn_42Network');
-    if (btn42Network) {
-      btn42Network.addEventListener('click', (e) => {
-        e.preventDefault();
-        this.handleOAuthLogin('42');
-      });
-    } else {
-      console.error('42 Network button not found');
-    }
-
-    const btnGoogle = this.shadow.querySelector('.btn_google');
-    if (btnGoogle) {
-      btnGoogle.addEventListener('click', (e) => {
-        e.preventDefault();
-        this.handleOAuthLogin('google');
-      });
-    } else {
-      console.error('Google button not found');
     }
   }
 

@@ -633,8 +633,9 @@ class LocalGamePage extends HTMLElement {
                 player2Label = tournamentData.currentPlayers[1];
                 
                 // Update player labels in the UI
-                const p1Label = document.querySelector('.shadow-root .player-label:first-child');
-                const p2Label = document.querySelector('.shadow-root .player-label:last-child');
+                const root = window.componentInstance?.shadow || document;
+                const p1Label = root.querySelector('.player-label:first-child');
+                const p2Label = root.querySelector('.player-label:last-child');
                 
                 if (p1Label) p1Label.textContent = player1Label;
                 if (p2Label) p2Label.textContent = player2Label;

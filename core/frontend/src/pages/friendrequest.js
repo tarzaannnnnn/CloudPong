@@ -1,3 +1,6 @@
+import { apiFetch } from "../services/API.js";
+import { getAvatarUrl } from "../utils/avatar.js";
+
 const template = document.createElement("template");
 
 template.innerHTML = /*html*/ `
@@ -58,8 +61,7 @@ class FRIENDREQUEST extends HTMLElement {
     linkElem.setAttribute("href", "src/assets/style/friendrequest-page.css");
     this.shadow.appendChild(linkElem);
     this.requests = [];
-    this.apiBaseUrl = "https://localhost/api";
-    this.token = localStorage.getItem("access_token");
+    this.apiBaseUrl = "/api";
   }
 
   connectedCallback() {
@@ -95,18 +97,8 @@ class FRIENDREQUEST extends HTMLElement {
 
   async fetchRequests() {
     try {
-      const response = await fetch(`${this.apiBaseUrl}/friend-requests/`, {
-        method: "GET",
-        headers: {
-          "Authorization": `Bearer ${this.token}`,
-          "Content-Type": "application/json",
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
+      const response = await apiFetch(`${this.apiBaseUrl}/friend-requests/`, { method: "GET" });
+      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
       const data = await response.json();
       this.requests = data.filter(
         (request) => request.status === "pending" && request.to_user.id !== request.from_user.id
@@ -114,10 +106,9 @@ class FRIENDREQUEST extends HTMLElement {
         id: request.id,
         name: request.from_user.username,
         username: request.from_user.username,
-        avatar: request.from_user.profile_picture,
+        avatar: getAvatarUrl(request.from_user),
         time: this.formatTime(request.created_at),
       }));
-
       this.renderRequests();
     } catch (error) {
       this.showNotification("Failed to load friend requests", false);

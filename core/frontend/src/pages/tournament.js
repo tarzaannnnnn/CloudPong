@@ -1,3 +1,5 @@
+import { apiFetch } from "../services/API.js";
+
 let template = document.createElement("template");
 
 template.innerHTML = /*html*/`
@@ -6,6 +8,14 @@ template.innerHTML = /*html*/`
         <header-bar></header-bar>
         <div class="tournament-content">
             <h1 class="tournament-title">Tournament Mode</h1>
+
+            <div class="player-setup" style="display:flex;gap:0.75rem;flex-wrap:wrap;justify-content:center;align-items:center;margin-bottom:1.5rem;padding:1rem;background:rgba(25,38,72,0.68);border:1px solid rgba(135,205,234,0.24);border-radius:14px;">
+                <input id="alias1" type="text" maxlength="24" placeholder="Player 1" style="padding:0.5rem 0.75rem;border-radius:8px;border:1px solid rgba(135,205,234,0.3);background:rgba(14,12,40,0.7);color:#fff;" />
+                <input id="alias2" type="text" maxlength="24" placeholder="Player 2" style="padding:0.5rem 0.75rem;border-radius:8px;border:1px solid rgba(135,205,234,0.3);background:rgba(14,12,40,0.7);color:#fff;" />
+                <input id="alias3" type="text" maxlength="24" placeholder="Player 3" style="padding:0.5rem 0.75rem;border-radius:8px;border:1px solid rgba(135,205,234,0.3);background:rgba(14,12,40,0.7);color:#fff;" />
+                <input id="alias4" type="text" maxlength="24" placeholder="Player 4" style="padding:0.5rem 0.75rem;border-radius:8px;border:1px solid rgba(135,205,234,0.3);background:rgba(14,12,40,0.7);color:#fff;" />
+                <button id="apply-players-btn" class="play-match-btn" style="margin:0;">Start / Reset Bracket</button>
+            </div>
             
             <!-- Tournament bracket visualization -->
             <div class="tournament-bracket">
@@ -210,15 +220,11 @@ class TournamentPage extends HTMLElement {
         }
     }
     
-    checkReturnFromMatch() {
-        // Check if we're returning from a match
+    async checkReturnFromMatch() {
         const matchWinner = localStorage.getItem('tournamentMatchWinner');
         const matchType = localStorage.getItem('tournamentMatchType');
         
         if (matchWinner && matchType) {
-            console.log(`Returned from ${matchType}, winner: ${matchWinner}`);
-            
-            // Update tournament data based on match result
             if (matchType === 'semifinal1') {
                 this.tournamentData.semifinal1Winner = matchWinner;
             } else if (matchType === 'semifinal2') {
@@ -227,13 +233,20 @@ class TournamentPage extends HTMLElement {
                 this.tournamentData.champion = matchWinner;
             }
             
-            // Save updated tournament state
             this.saveTournamentState();
-            
-            // Update UI to reflect changes
             this.updateTournamentUI();
+
+            if (this.tournamentData.tournamentId) {
+                const roundMap = { semifinal1: 'semifinal_1', semifinal2: 'semifinal_2', final: 'final' };
+                apiFetch(`/api/tournaments/${this.tournamentData.tournamentId}/report-match/`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        round_name: roundMap[matchType] || matchType,
+                        winner_name: matchWinner,
+                    }),
+                }).catch(() => {});
+            }
             
-            // Clear the match data
             localStorage.removeItem('tournamentMatchWinner');
             localStorage.removeItem('tournamentMatchType');
         }
@@ -281,30 +294,49 @@ class TournamentPage extends HTMLElement {
             });
         }
         
-        // New tournament button (could be added later)
-        // const newTournamentBtn = this.shadow.getElementById('new-tournament-btn');
-        // if (newTournamentBtn) {
-        //     newTournamentBtn.addEventListener('click', () => {
-        //         this.resetTournament();
-        //     });
-        // }
+        const applyPlayersBtn = this.shadow.getElementById('apply-players-btn');
+        if (applyPlayersBtn) {
+            applyPlayersBtn.addEventListener('click', async () => {
+                const raw = [1, 2, 3, 4].map(i => (this.shadow.getElementById(`alias${i}`)?.value || '').trim() || `Player ${i}`);
+                const unique = new Set(raw);
+                if (unique.size !== 4) {
+                    alert('Please enter 4 unique player names.');
+                    return;
+                }
+                this.tournamentData = {
+                    tournamentId: null,
+                    players: raw,
+                    semifinal1Winner: null,
+                    semifinal2Winner: null,
+                    champion: null,
+                    currentMatch: null,
+                    currentPlayers: []
+                };
+                try {
+                    const res = await apiFetch('/api/tournaments/', {
+                        method: 'POST',
+                        body: JSON.stringify({ name: 'CloudPong Cup', players: raw }),
+                    });
+                    if (res.ok) {
+                        const created = await res.json();
+                        this.tournamentData.tournamentId = created.id;
+                    }
+                } catch {}
+                this.saveTournamentState();
+                this.updateTournamentUI();
+            });
+        }
     }
     
     startMatch(matchType, players) {
-        console.log(`Starting ${matchType} between ${players[0]} and ${players[1]}`);
-        
-        // Save match info to retrieve after the game
-        localStorage.setItem('tournamentMatchType', matchType);
-        
-        // Navigate to local game page
-        window.dispatchEvent(new CustomEvent('stateChanged', {
-            detail: { value: '/localgame' }
-        }));
-        
-        // Store current match data
         this.tournamentData.currentMatch = matchType;
         this.tournamentData.currentPlayers = players;
         this.saveTournamentState();
+        localStorage.setItem('tournamentMatchType', matchType);
+
+        window.dispatchEvent(new CustomEvent('stateChanged', {
+            detail: { value: '/localgame' }
+        }));
     }
     
     resetTournament() {

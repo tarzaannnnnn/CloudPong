@@ -1,3 +1,5 @@
+import Auth from "../services/Auth.js";
+
 let template = document.createElement("template");
 template.innerHTML = /*html*/ `
 <div id="home-page" class="home-page">
@@ -56,101 +58,15 @@ class HOME extends HTMLElement {
   }
 
   async connectedCallback() {
-    console.log('HOME connectedCallback');
-    const accessToken = localStorage.getItem('access_token');
-    if (!accessToken) {
-      console.log('No access token, redirecting to /login');
-      app.state.currentPage = '/login';
-      return;
-    }
-
-    const isAuthenticated = await this.checkAuthentication();
+    const isAuthenticated = await Auth.isAuthenticated();
     if (isAuthenticated) {
-      console.log('Rendering home page');
       this.shadow.appendChild(template.content.cloneNode(true));
     } else {
-      console.log('Not authenticated, redirecting to /login');
       app.state.currentPage = '/login';
     }
   }
 
-  async checkAuthentication() {
-    try {
-      const accessToken = localStorage.getItem('access_token');
-      console.log('Checking auth with token:', accessToken ? `${accessToken.slice(0, 10)}...` : 'None');
-      if (!accessToken) {
-        console.log('No access token found');
-        return false;
-      }
-
-      const response = await fetch('https://localhost/api/auth/is_authenticated/', {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        credentials: 'include',
-      });
-
-      const data = await response.json();
-      console.log('Auth response:', { status: response.status, data });
-
-      if (!response.ok) {
-        if (response.status === 401) {
-          console.log('Token invalid, attempting refresh');
-          const newAccessToken = await this.refreshToken();
-          if (newAccessToken) {
-            return await this.checkAuthentication(); // Retry with new token
-          }
-        }
-        throw new Error(`Authentication failed: ${response.status}`);
-      }
-
-      console.log('User is authenticated');
-      return true;
-    } catch (error) {
-      console.error('Authentication check failed:', error);
-      return false;
-    }
-  }
-
-  async refreshToken() {
-    const refreshToken = localStorage.getItem('refresh_token');
-    if (!refreshToken) {
-      console.log('No refresh token available');
-      return null;
-    }
-
-    try {
-      const response = await fetch('https://localhost/api/auth/refresh/', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: JSON.stringify({ refresh: refreshToken }),
-      });
-
-      if (!response.ok) {
-        throw new Error(`Refresh failed: ${response.status}`);
-      }
-
-      const data = await response.json();
-      localStorage.setItem('access_token', data.access);
-      console.log('Token refreshed:', data.access.slice(0, 10) + '...');
-      return data.access;
-    } catch (error) {
-      console.error('Refresh token error:', error);
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('refresh_token');
-      return null;
-    }
-  }
-
-  disconnectedCallback() {
-    console.log('HOME disconnected');
-  }
+  disconnectedCallback() {}
 
   static get observedAttributes() {
     return [];

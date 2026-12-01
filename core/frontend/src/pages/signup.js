@@ -1,3 +1,6 @@
+import appState from "../services/State.js";
+import { apiFetch } from "../services/API.js";
+
 let template = document.createElement("template");
 template.innerHTML = /*html*/ `
 <div id="signup-page" class="signupPage">
@@ -69,15 +72,6 @@ template.innerHTML = /*html*/ `
       </div>
     </form>
     <div class="form-footer">
-      <p>Or sign in with</p>
-      <div class="remote-login">
-        <button class="btn_42Network" role="button" tabindex="8">
-          <img class="img_btn" src="src/assets/images/42_logo.svg" alt="42 Network" />
-        </button>
-        <button class="btn_google" role="button" tabindex="9">
-          <img class="img_btn" src="src/assets/images/white-google-logo.png" alt="Google" />
-        </button>
-      </div>
       <div class="signup">
         <p>
           <router-link to="/login" kind="route" tabindex="10">
@@ -108,7 +102,6 @@ class SIGNUP extends HTMLElement {
 
   #api = {
     async registerUser(userData) {
-      const url = 'https://localhost/api/auth/register/';
       const payload = {
         username: userData.username,
         email: userData.email,
@@ -117,58 +110,18 @@ class SIGNUP extends HTMLElement {
         password: userData.password,
       };
 
-      try {
-        console.log('Sending registration data:', payload);
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'X-CSRFToken': this.getCSRFToken(),
-          },
-          credentials: 'include',
-          body: JSON.stringify(payload),
-        });
+      const response = await apiFetch('/api/auth/register/', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
 
-        if (!response.ok) {
-          const errorData = await response.json();
-          console.error('Registration error response:', errorData);
-          throw new Error(errorData.error || 'Registration failed');
-        }
-
-        const data = await response.json();
-        console.log('Registration successful, response data:', data);
-        this.storeTokens(data.refresh, data.access);
-        console.log('Tokens stored after registration:', {
-          refresh: localStorage.getItem('refresh_token'),
-          access: localStorage.getItem('access_token'),
-        });
-        return data;
-      } catch (error) {
-        console.error('Fetch error during registration:', error);
-        throw error;
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        const msg = errorData.error || errorData.detail || Object.values(errorData).flat().join(' ') || 'Registration failed';
+        throw new Error(msg);
       }
-    },
 
-    getCSRFToken() {
-      const name = 'csrftoken';
-      const cookieValue = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
-      return cookieValue ? cookieValue.pop() : '';
-    },
-
-    storeTokens(refresh, access) {
-      if (refresh) {
-        localStorage.setItem('refresh_token', refresh);
-        console.log('Refresh token stored:', refresh);
-      } else {
-        console.warn('No refresh token provided');
-      }
-      if (access) {
-        localStorage.setItem('access_token', access);
-        console.log('Access token stored:', access);
-      } else {
-        console.warn('No access token provided');
-      }
+      return await response.json();
     },
   };
 
@@ -249,7 +202,7 @@ class SIGNUP extends HTMLElement {
           for (let key in this.#newUser) {
             this.#newUser[key] = "";
           }
-          setTimeout(() => (window.location.href = "/home"), 2000);
+          appState.currentPage = "/home";
         } catch (error) {
           this.showMessage(error.message || "Registration failed. Please try again.");
           submitButton.querySelector(".btn-text").textContent = originalText;
@@ -262,6 +215,7 @@ class SIGNUP extends HTMLElement {
         if (element.name) {
           element.addEventListener("input", () => {
             const error = this.errors[element.name];
+            this.#newUser[element.name] = element.value;
             if (element.name === "confirm_password") {
               if (element.value !== form.elements["password"].value) {
                 error.hidden = false;
@@ -274,7 +228,6 @@ class SIGNUP extends HTMLElement {
             }
             error.hidden = true;
             element.setCustomValidity("");
-            this.#newUser[element.name] = element.value;
           });
 
           ["input", "change", "paste"].forEach((event) => {

@@ -1,4 +1,6 @@
 import appState from "../services/State.js";
+import { apiFetch } from "../services/API.js";
+import { getAvatarUrl } from "../utils/avatar.js";
 
 let template = document.createElement("template");
 template.innerHTML = /*html*/`
@@ -174,91 +176,43 @@ template.innerHTML = /*html*/`
 </div>`;
 
 class SETTINGS extends HTMLElement {
-      #api = {
-    async fetchUserData(accessToken) {
-      const response = await fetch('https://localhost/api/users/me/', {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-      });
+  #api = {
+    async fetchUserData() {
+      const response = await apiFetch('/api/users/me/', { method: 'GET' });
       if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
       return response.json();
     },
 
-    async updateUserData(accessToken, data) {
-      const response = await fetch('https://localhost/api/users/me/', {
+    async updateUserData(data) {
+      const response = await apiFetch('/api/users/me/', {
         method: 'PATCH',
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
         body: JSON.stringify(data),
       });
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.detail || errorData.error || `HTTP error! status: ${response.status}`);
       }
       return response.json();
     },
 
-    async uploadProfilePicture(accessToken, file) {
+    async uploadProfilePicture(file) {
       const formData = new FormData();
       formData.append('profile_picture', file);
-      const response = await fetch('https://localhost/api/users/me/upload-picture/', {
+      const response = await apiFetch('/api/users/me/upload-picture/', {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-        },
-        credentials: 'include',
         body: formData,
       });
-      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+      }
       return response.json();
     },
 
-    async enable2FA(accessToken) {
-      const response = await fetch('https://localhost/api/users/2fa/enable/', {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-      });
+    async disable2FA() {
+      const response = await apiFetch('/api/users/2fa/disable/', { method: 'POST' });
       if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
       return response.json();
-    },
-
-    async verify2FA(accessToken, code) {
-      const response = await fetch('https://localhost/api/users/2fa/verify/', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({ code }),
-      });
-      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-      return response.json();
-    },
-
-    async refreshToken() {
-      const refresh = localStorage.getItem('refresh_token');
-      if (!refresh) throw new Error('No refresh token available');
-      const response = await fetch('https://localhost/api/auth/refresh/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh }),
-      });
-      if (!response.ok) throw new Error('Token refresh failed');
-      const data = await response.json();
-      localStorage.setItem('access_token', data.access);
-      return data.access;
     },
   };
 
@@ -283,28 +237,14 @@ class SETTINGS extends HTMLElement {
 
   async loadUserData() {
     try {
-      const accessToken = localStorage.getItem('access_token');
-      if (!accessToken) throw new Error('No access token found');
-
-      const userData = await this.#api.fetchUserData(accessToken);
+      const userData = await this.#api.fetchUserData();
       this.populateUserData(userData);
     } catch (error) {
       console.error('Load user data error:', error);
-      if (error.message.includes('401') || error.message.includes('Unauthorized')) {
-        try {
-          const newAccessToken = await this.#api.refreshToken();
-          const userData = await this.#api.fetchUserData(newAccessToken);
-          this.populateUserData(userData);
-        } catch (refreshError) {
-          this.showNotification('Session expired. Please log in again.', false);
-          setTimeout(() => {
-            appState.currentPage = '/login';
-            window.dispatchEvent(new CustomEvent('stateChanged', { detail: { value: '/login' } }));
-          }, 2000);
-        }
-      } else {
-        this.showNotification('Failed to load profile data', false);
-      }
+      this.showNotification('Session expired or failed to load profile data', false);
+      setTimeout(() => {
+        appState.currentPage = '/login';
+      }, 1500);
     }
   }
 
@@ -314,7 +254,7 @@ class SETTINGS extends HTMLElement {
     this.shadow.getElementById("displayPhone").textContent = userData.phone_number || 'Not set';
     
     const profileImage = this.shadow.getElementById("profileImage");
-    profileImage.src = userData.profile_picture_url;
+    profileImage.src = getAvatarUrl(userData);
 
     this.shadow.getElementById("firstname").value = userData.first_name || '';
     this.shadow.getElementById("lastname").value = userData.last_name || '';
@@ -371,12 +311,11 @@ class SETTINGS extends HTMLElement {
       const profileImage = this.shadow.getElementById("profileImage");
       profileImage.src = e.target.result;  // Preview the image locally
       try {
-        const accessToken = localStorage.getItem('access_token');
-        const data = await this.#api.uploadProfilePicture(accessToken, file);
-        profileImage.src = data.profile_picture_url;
+        const data = await this.#api.uploadProfilePicture(file);
+        profileImage.src = getAvatarUrl(data);
         this.showNotification("Profile picture updated", true);
       } catch (error) {
-        this.handleApiError(error, () => this.#api.uploadProfilePicture(this.#api.refreshToken(), file));
+        this.showNotification(error.message || "Failed to upload profile picture", false);
       }
     };
     reader.readAsDataURL(file);
@@ -451,12 +390,11 @@ class SETTINGS extends HTMLElement {
     };
 
     try {
-      const accessToken = localStorage.getItem('access_token');
-      const updatedData = await this.#api.updateUserData(accessToken, data);
+      const updatedData = await this.#api.updateUserData(data);
       this.populateUserData(updatedData);
       this.showNotification("General information updated", true);
     } catch (error) {
-      this.handleApiError(error, () => this.#api.updateUserData(this.#api.refreshToken(), data));
+      this.showNotification(error.message || "Failed to update general info", false);
     }
   }
 
@@ -474,14 +412,13 @@ class SETTINGS extends HTMLElement {
     if (password) data.password = password;
 
     try {
-      const accessToken = localStorage.getItem('access_token');
-      const updatedData = await this.#api.updateUserData(accessToken, data);
+      const updatedData = await this.#api.updateUserData(data);
       this.populateUserData(updatedData);
       this.shadow.getElementById("password").value = '';
       this.checkPasswordStrength({ target: { value: '' } });
       this.showNotification("Security information updated", true);
     } catch (error) {
-      this.handleApiError(error, () => this.#api.updateUserData(this.#api.refreshToken(), data));
+      this.showNotification(error.message || "Failed to update security info", false);
     }
   }
  
@@ -489,14 +426,11 @@ class SETTINGS extends HTMLElement {
       const toggleElement = event.target;
       const isEnabled = toggleElement.checked;
       try {
-	const accessToken = localStorage.getItem('access_token');
 	if (isEnabled) {
-	  const qrData = await this.#api.enable2FA(accessToken);
-	  appState.currentPage = '/tfa'; // Navigate to TFA page for verification
+	  appState.currentPage = '/tfa';
 	} else {
-	  const data = { is_2fa_enabled: false };
-	  const updatedData = await this.#api.updateUserData(accessToken, data);
-	  this.populateUserData(updatedData);
+	  await this.#api.disable2FA();
+	  this.shadow.getElementById("twoFactorToggle").checked = false;
 	  this.showNotification("Two-factor authentication disabled", true);
 	}
       } catch (error) {

@@ -1,4 +1,6 @@
-import API, { sanitizeInput } from '../services/API.js';
+import API, { sanitizeInput, apiFetch } from '../services/API.js';
+import { getAvatarUrl } from '../utils/avatar.js';
+import { escapeHtml } from '../utils/sanitize.js';
 
 let template = document.createElement("template");
 
@@ -51,28 +53,23 @@ class LEADERBOARD extends HTMLElement {
 
   async fetchUsers() {
     try {
-      const response = await fetch('https://localhost/api/leaderboard/', {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
+      const response = await apiFetch('/api/leaderboard/', { method: 'GET' });
       if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
       const users = await response.json();
       this.users = users.map(user => ({
         id: user.id,
         name: sanitizeInput(user.username),
-        avatarUrl: sanitizeInput(user.profile_picture || `https://i.pravatar.cc/150?img=${user.id}`),
+        avatarUrl: getAvatarUrl(user),
         totalGames: user.total_games,
         wins: user.wins,
         losses: user.losses,
         draws: user.draws,
         winRate: user.win_rate,
       }));
-      this.users.sort((a, b) => b.wins - a.wins); // Match backend ordering
+      this.users.sort((a, b) => b.wins - a.wins);
       this.renderLeaderboard();
     } catch (error) {
-      this.leaderboardBody.innerHTML = `<div class="error">Error loading leaderboard: ${error.message}</div>`;
+      this.leaderboardBody.innerHTML = `<div class="error">Error loading leaderboard: ${escapeHtml(error.message)}</div>`;
     }
   }
 

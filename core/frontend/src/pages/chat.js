@@ -1,3 +1,7 @@
+import { apiFetch } from "../services/API.js";
+import { getAvatarUrl } from "../utils/avatar.js";
+import { escapeHtml } from "../utils/sanitize.js";
+
 let template = document.createElement("template");
 
 template.innerHTML = /*html*/ `
@@ -214,7 +218,6 @@ class CHAT extends HTMLElement {
       }
     }
     
-    this.conversationList();
     this.observeActionButtons();
     this.setupSearch();
     this.getExtraInfo();
@@ -223,11 +226,8 @@ class CHAT extends HTMLElement {
     // Set up page visibility change handler to reconnect when tab becomes visible
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && this.activeRecipientId && this.activeRecipientUsername) {
-        console.log('Tab became visible, checking connection status');
-        // Check if WebSocket is disconnected and reconnect if needed
         if (!this.websocket || this.websocket.readyState !== WebSocket.OPEN) {
-          console.log('WebSocket not connected, attempting to reconnect');
-          this.reconnectAttempts = 0; // Reset reconnect counter
+          this.reconnectAttempts = 0;
           this.initWebSocket(this.activeRecipientId, this.activeRecipientUsername);
         }
       }
@@ -237,16 +237,18 @@ class CHAT extends HTMLElement {
     const playButton = this.shadow.querySelector(".init-game-button");
     if (playButton) {
       playButton.addEventListener("click", async () => {
-        if (this.selectedRecipientId) {
-          try {
-            const recipient = await this.fetchUserInfo(this.selectedRecipientId);
-            app.state.currentPage = `/game?opponent=${recipient.username}`;
-          } catch (error) {
-            console.error("Error fetching recipient info:", error);
-            this.showNotification("Failed to load user info", false);
+        if (this.numericRecipientId && this.currentUser) {
+          const roomId = `invite_${this.currentUser.id}_${this.numericRecipientId}_${Date.now()}`;
+          if (this.websocket && this.websocket.readyState === WebSocket.OPEN) {
+            this.websocket.send(JSON.stringify({
+              type: 'game_invite',
+              recipient_id: this.numericRecipientId,
+              room_id: roomId,
+            }));
           }
+          app.state.currentPage = `/onlinegame?room=${encodeURIComponent(roomId)}`;
         } else {
-          this.showNotification("No user selected", false);
+          this.showNotification("Select a friend first", false);
         }
       });
     }
@@ -262,7 +264,7 @@ class CHAT extends HTMLElement {
 
   async fetchCurrentUser() {
     try {
-      const response = await fetch("https://localhost/api/users/me/", {
+      const response = await apiFetch("/api/users/me/", {
         headers: {
           Authorization: `Bearer ${localStorage.getItem("access_token")}`,
           "Content-Type": "application/json",
@@ -277,7 +279,7 @@ class CHAT extends HTMLElement {
           if (!newToken) throw new Error("Could not refresh token");
           
           // Retry with new token
-          const retryResponse = await fetch("https://localhost/api/users/me/", {
+          const retryResponse = await apiFetch("/api/users/me/", {
             headers: {
               Authorization: `Bearer ${newToken}`,
               "Content-Type": "application/json",
@@ -305,12 +307,12 @@ class CHAT extends HTMLElement {
       
       // Choose the correct endpoint based on whether we have a numeric ID or username
       const endpoint = isNumericId 
-        ? `https://localhost/api/users/by-id/${userId}/` 
-        : `https://localhost/api/users/by-username/${userId}/`;
+        ? `/api/users/by-id/${userId}/` 
+        : `/api/users/by-username/${userId}/`;
       
       console.log(`Fetching user info from: ${endpoint}`);
       
-      const response = await fetch(endpoint, {
+      const response = await apiFetch(endpoint, {
         headers: {
           Authorization: `Bearer ${localStorage.getItem("access_token")}`,
           "Content-Type": "application/json",
@@ -325,7 +327,7 @@ class CHAT extends HTMLElement {
           if (!newToken) throw new Error("Could not refresh token");
           
           // Retry with new token
-          const retryResponse = await fetch(endpoint, {
+          const retryResponse = await apiFetch(endpoint, {
             headers: {
               Authorization: `Bearer ${newToken}`,
               "Content-Type": "application/json",
@@ -349,10 +351,10 @@ class CHAT extends HTMLElement {
   async fetchMessages(recipientId) {
     try {
       // Ensure recipientId is properly formatted (should be a numeric ID)
-      const endpoint = `https://localhost/api/messages/?recipient_id=${recipientId}`;
+      const endpoint = `/api/messages/?recipient_id=${recipientId}`;
       console.log(`Fetching messages from: ${endpoint}`);
       
-      const response = await fetch(endpoint, {
+      const response = await apiFetch(endpoint, {
         headers: {
           Authorization: `Bearer ${localStorage.getItem("access_token")}`,
           "Content-Type": "application/json",
@@ -367,7 +369,7 @@ class CHAT extends HTMLElement {
           if (!newToken) throw new Error("Could not refresh token");
           
           // Retry with new token
-          const retryResponse = await fetch(endpoint, {
+          const retryResponse = await apiFetch(endpoint, {
             headers: {
               Authorization: `Bearer ${newToken}`,
               "Content-Type": "application/json",
@@ -410,7 +412,7 @@ class CHAT extends HTMLElement {
         throw new Error("Missing recipient ID");
       }
 
-      const response = await fetch("https://localhost/api/messages/", {
+      const response = await apiFetch("/api/messages/", {
         method: "POST",
         headers: {
           "Authorization": `Bearer ${localStorage.getItem("access_token")}`,
@@ -464,7 +466,7 @@ class CHAT extends HTMLElement {
       const refresh = localStorage.getItem("refresh_token");
       if (!refresh) throw new Error("No refresh token available");
       
-      const response = await fetch("https://localhost/api/auth/refresh/", {
+      const response = await apiFetch("/api/auth/refresh/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refresh }),
@@ -497,10 +499,10 @@ class CHAT extends HTMLElement {
       
       // Choose the appropriate endpoint based on the ID type
       const endpoint = isNumeric ? 'by-id' : 'by-username';
-      const friendInfoUrl = `https://localhost/api/users/${endpoint}/${friendIdOrUsername}/`;
+      const friendInfoUrl = `/api/users/${endpoint}/${friendIdOrUsername}/`;
       console.log(`Fetching user info from: ${friendInfoUrl}`);
 
-      const response = await fetch(friendInfoUrl, {
+      const response = await apiFetch(friendInfoUrl, {
         headers: {
           Authorization: `Bearer ${localStorage.getItem("access_token")}`,
           "Content-Type": "application/json",
@@ -543,7 +545,7 @@ class CHAT extends HTMLElement {
         `;
       }
       
-      const response = await fetch("https://localhost/api/friends/", {
+      const response = await apiFetch("/api/friends/", {
         headers: {
           Authorization: `Bearer ${localStorage.getItem("access_token")}`,
           "Content-Type": "application/json",
@@ -558,7 +560,7 @@ class CHAT extends HTMLElement {
           if (!newToken) throw new Error("Could not refresh token");
           
           // Retry with new token
-          const retryResponse = await fetch("https://localhost/api/friends/", {
+          const retryResponse = await apiFetch("/api/friends/", {
             headers: {
               Authorization: `Bearer ${newToken}`,
               "Content-Type": "application/json",
@@ -642,11 +644,11 @@ class CHAT extends HTMLElement {
     child.dataset.username = friend.friend.username;
     
     const status = friend.friend.status ? "online" : "offline";
-    const firstName = friend.friend.first_name || "";
-    const lastName = friend.friend.last_name || "";
-    const username = friend.friend.username || "";
+    const firstName = escapeHtml(friend.friend.first_name || "");
+    const lastName = escapeHtml(friend.friend.last_name || "");
+    const username = escapeHtml(friend.friend.username || "");
     const lastMessage = "Start a conversation";
-    const avatar = friend.friend.profile_picture || "/media/profile_pics/default.png";
+    const avatar = getAvatarUrl(friend.friend);
     child.innerHTML = `
       <div class="firend-info">
         <div class="friend-avatar">
@@ -712,7 +714,7 @@ class CHAT extends HTMLElement {
       `;
       
       // Fetch message history from API
-      const response = await fetch(`https://localhost/api/messages/?recipient_id=${recipientId}`, {
+      const response = await apiFetch(`/api/messages/?recipient_id=${recipientId}`, {
         method: "GET",
         headers: {
           "Authorization": `Bearer ${localStorage.getItem("access_token")}`,
@@ -826,7 +828,7 @@ class CHAT extends HTMLElement {
         chatAvatarImage.style.opacity = '1';
       }, 150);
     };
-    newImage.src = friendInfo.profile_picture;
+    newImage.src = getAvatarUrl(friendInfo);
   }
 
   showNotification(message, isSuccess) {
@@ -971,28 +973,11 @@ class CHAT extends HTMLElement {
     console.log(`Room name: ${roomName}`);
     
     try {
-      // Get the current protocol (ws or wss) based on http/https
-      const protocol = window.location.protocol === 'https:' ? 'ws:' : 'ws:';
-      // When running locally or within Docker
-      let host;
-      if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-        host = window.location.host; // Include port if any
-      } else {
-        host = window.location.hostname; // Just the domain for production
-      }
-      
-      // Encode the token for URL safety
-      const token = localStorage.getItem("access_token");
-      if (!token) {
-        throw new Error("No authentication token available");
-      }
-      const encodedToken = encodeURIComponent(token);
-      
-      // Form the complete WebSocket URL with the token as a query parameter
-      const wsUrl = `${protocol}//${host}/ws/chat/${roomName}/?token=${encodedToken}`;
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const host = window.location.host;
+      const wsUrl = `${protocol}//${host}/ws/chat/${encodeURIComponent(roomName)}/`;
       console.log(`Attempting WebSocket connection to: ${wsUrl}`);
-      
-      // Create the WebSocket connection
+
       this.websocket = new WebSocket(wsUrl);
       this.connectionTimeout = setTimeout(() => {
         if (this.websocket && this.websocket.readyState !== WebSocket.OPEN) {
@@ -1021,29 +1006,25 @@ class CHAT extends HTMLElement {
       this.websocket.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data);
-          console.log("Message received:", data);
-          
-          // Check message type
-          if (data.type === 'chat_message') {
-            // This is a real chat message from another user
+          if (data.error) {
+            this.showNotification(data.error, false);
+            return;
+          }
+          if (data.sender_id && this.currentUser && data.sender_id === this.currentUser.id) {
+            return;
+          }
+          if (data.type === 'game_invite' && data.room_id) {
+            this.addMessage({
+              message: data.message || 'Pong match invite!',
+              roomId: data.room_id,
+              time: data.timestamp ? new Date(data.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+              type: 'received',
+              isInvite: true,
+            }, true);
+          } else if (data.type === 'chat_message' || data.message) {
             this.addMessage({
               message: data.message,
               time: data.timestamp ? new Date(data.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-              type: "received",
-              emoji: data.is_emoji || false
-            }, true); // Play sound for new messages
-          } else if (data.status === 'connected') {
-            // Connection confirmation
-            console.log("WebSocket connected to room:", data.room);
-          } else if (data.error) {
-            // Error message
-            console.error("WebSocket error message:", data.error);
-            this.showNotification(`WebSocket error: ${data.error}`, false);
-          } else if (data.message) {
-            // Default case - generic message
-            this.addMessage({
-              message: data.message,
-              time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
               type: "received",
               emoji: data.is_emoji || false
             }, true);
@@ -1194,10 +1175,12 @@ class CHAT extends HTMLElement {
         input.focus();
         
         try {
-          // Always use API mode since WebSockets are disabled
-          console.log(`Sending message to recipient ID ${this.numericRecipientId} via API`)
-          await this.sendMessageApi(this.numericRecipientId, message, false);
-          this.addMessage(this.#messageInfo);
+          if (!this.usingApiFallback && this.sendWebSocketMessage(this.#messageInfo)) {
+            this.addMessage(this.#messageInfo);
+          } else {
+            await this.sendMessageApi(this.numericRecipientId, message, false);
+            this.addMessage(this.#messageInfo);
+          }
         } catch (error) {
           console.error("Error sending message:", error);
           this.showNotification(`Failed to send message: ${error.message}`, false);
@@ -1244,38 +1227,7 @@ class CHAT extends HTMLElement {
   setupMessageInput() {
     const input = this.shadow.querySelector("#messageInput");
     if (!input) return;
-    
-    // Handle Enter key press
-    input.addEventListener("keydown", async (e) => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        
-        const message = input.value.trim();
-        if (!message) return;
-        
-        // Format message info
-        this.#messageInfo = {
-          message: message,
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          type: "sent",
-          emoji: false,
-        };
-        
-        input.value = "";
-        
-        try {
-          // Always use API mode since WebSockets are disabled
-          console.log(`Sending message via API to ${this.numericRecipientId}`);
-          await this.sendMessageApi(this.numericRecipientId, message, false);
-          this.addMessage(this.#messageInfo);
-        } catch (error) {
-          console.error("Error sending message:", error);
-          this.showNotification(`Failed to send message: ${error.message}`, false);
-        }
-      }
-    });
-    
-    // Auto-resize input as user types
+    // Auto-resize input as user types (Enter key is handled in observeActionButtons)
     input.addEventListener("input", () => {
       input.style.height = "auto";
       input.style.height = `${Math.min(input.scrollHeight, 120)}px`;
@@ -1287,26 +1239,34 @@ class CHAT extends HTMLElement {
     
     const message = document.createElement("div");
     message.classList.add("message", messageInfo.type);
-    
-    // Set animation index for staggered appearance
     const currentMessageCount = this.chatMessages.querySelectorAll(".message").length;
     message.style.setProperty('--index', currentMessageCount);
     
-    // For emoji messages
     if (messageInfo.emoji) {
       message.classList.add("emoji");
       message.innerHTML = `
-        <div class="text"><div class="emoji">${messageInfo.message}</div></div>
-        <div class="time">${messageInfo.time}</div>
+        <div class="text"><div class="emoji">${escapeHtml(messageInfo.message)}</div></div>
+        <div class="time">${escapeHtml(messageInfo.time)}</div>
       `;
+    } else if (messageInfo.isInvite && messageInfo.roomId) {
+      message.innerHTML = `
+        <div class="text">
+          <span>${escapeHtml(messageInfo.message)}</span>
+          <button class="join-invite-btn" style="margin-left:8px;padding:4px 10px;border-radius:6px;border:1px solid #87cdea;background:#2869a1;color:#fff;cursor:pointer;">Join Match</button>
+        </div>
+        <div class="time">${escapeHtml(messageInfo.time)}</div>
+      `;
+      message.querySelector('.join-invite-btn')?.addEventListener('click', () => {
+        app.state.currentPage = `/onlinegame?room=${encodeURIComponent(messageInfo.roomId)}`;
+      });
     } else {
-      // Format URLs as clickable links
-      const urlRegex = /(https?:\/\/[^\s]+)/g;
-      const messageWithLinks = messageInfo.message.replace(urlRegex, url => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`);
+      const escaped = escapeHtml(messageInfo.message);
+      const urlRegex = /(https?:\/\/[^\s&lt;]+)/g;
+      const messageWithLinks = escaped.replace(urlRegex, url => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`);
       
       message.innerHTML = `
         <div class="text">${messageWithLinks}</div>
-        <div class="time">${messageInfo.time}</div>
+        <div class="time">${escapeHtml(messageInfo.time)}</div>
       `;
     }
     
@@ -1367,6 +1327,7 @@ class CHAT extends HTMLElement {
       
       const friendInfo = await this.getFriendInfo(friendId);
       this.updateChatInterface(friendInfo);
+      await this.loadMessages(friendId);
       
       // Re-enable WebSocket connection attempt
       this.usingApiFallback = false; // Start with WebSocket mode
@@ -1503,7 +1464,7 @@ class CHAT extends HTMLElement {
       // Add event listener for retry button
       const retryButton = this.chatMessages.querySelector('.retry-button');
       if (retryButton) {
-        retryButton.addEventListener('click', () => this.selectRecipientById(recipientId));
+        retryButton.addEventListener('click', () => this.selectRecipientById(recipientIdOrUsername));
       }
     }
   }
@@ -1579,7 +1540,7 @@ class CHAT extends HTMLElement {
     });
     
     // Add to the chat header
-    const chatHeader = this.shadow.querySelector('.chat-header');
+    const chatHeader = this.shadow.querySelector('.chat-page__container__body__chat__header');
     if (chatHeader) {
       chatHeader.appendChild(toggleButton);
     }
